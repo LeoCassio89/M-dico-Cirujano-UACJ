@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<meta name="theme-color" content="#4a1564">
+<meta name="theme-color" content="#7f1d1d">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -17,22 +17,18 @@
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <script>
 // Genera íconos PNG reales (192x192 y 512x512) y Web App Manifest antes de cargar la página
-// para que Chrome Android reconozca la app como PWA instalable (y no solo acceso directo).
 (function initInstallablePWA() {
   try {
     function drawMedicalEmblem(ctx) {
-      // Cruz clínica estilizada con báculo y serpiente minimalista
       ctx.lineCap = 'round';
       ctx.lineJoin = 'round';
 
-      // Cruz sutil de fondo
-      ctx.fillStyle = 'rgba(220, 38, 38, 0.10)';
+      ctx.fillStyle = 'rgba(220, 38, 38, 0.12)';
       ctx.beginPath();
       ctx.roundRect(41, 20, 18, 60, 5);
       ctx.roundRect(20, 41, 60, 18, 5);
       ctx.fill();
 
-      // Vara central (Caduceo / Esculapio)
       const grad = ctx.createLinearGradient(0, 14, 0, 86);
       grad.addColorStop(0, '#dc2626');
       grad.addColorStop(0.5, '#991b1b');
@@ -45,13 +41,11 @@
       ctx.lineTo(50, 83);
       ctx.stroke();
 
-      // Esfera superior de la vara
       ctx.fillStyle = '#dc2626';
       ctx.beginPath();
       ctx.arc(50, 16, 4.2, 0, Math.PI * 2);
       ctx.fill();
 
-      // Serpiente entrelazada
       ctx.strokeStyle = grad;
       ctx.lineWidth = 4.2;
       ctx.beginPath();
@@ -95,7 +89,7 @@
       scope: "./",
       display: "standalone",
       orientation: "any",
-      background_color: "#f4f1fa",
+      background_color: "#f6f5f9",
       theme_color: "#7f1d1d",
       icons: [
         { src: icon192, sizes: "192x192", type: "image/png", purpose: "any maskable" },
@@ -110,7 +104,7 @@
 
     if ('serviceWorker' in navigator && (window.location.protocol === 'https:' || window.location.hostname === 'localhost')) {
       const swCode = `
-        const CACHE_NAME = 'uacj-medicina-v1';
+        const CACHE_NAME = 'uacj-medicina-v2';
         self.addEventListener('install', (e) => { self.skipWaiting(); });
         self.addEventListener('activate', (e) => { e.waitUntil(self.clients.claim()); });
         self.addEventListener('fetch', (e) => {
@@ -163,123 +157,6 @@
     --accent-grad: linear-gradient(135deg, #991b1b, #1d4ed8);
   }
 
-    function makePngIcon(size) {
-      const canvas = document.createElement('canvas');
-      canvas.width = size;
-      canvas.height = size;
-      const ctx = canvas.getContext('2d');
-
-      // Fondo blanco limpio como en la imagen
-      ctx.fillStyle = '#ffffff';
-      ctx.fillRect(0, 0, size, size);
-
-      ctx.save();
-      const scale = size / 100;
-      ctx.scale(scale, scale);
-
-      // Degradado vertical carmesí -> magenta -> púrpura oscuro
-      const grad = ctx.createLinearGradient(0, 15, 0, 84);
-      grad.addColorStop(0, '#d80b48');
-      grad.addColorStop(0.45, '#920958');
-      grad.addColorStop(1, '#2c075c');
-
-      drawPsiPath(ctx);
-      ctx.fillStyle = grad;
-      ctx.fill();
-
-      // Brillos sutiles en los bordes internos/externos
-      ctx.strokeStyle = 'rgba(244, 114, 182, 0.35)';
-      ctx.lineWidth = 0.7;
-      ctx.stroke();
-
-      ctx.restore();
-      return canvas.toDataURL('image/png');
-    }
-
-    const icon192 = makePngIcon(192);
-    const icon512 = makePngIcon(512);
-
-    const fav = document.getElementById('dynamicFavicon');
-    const apple = document.getElementById('dynamicAppleIcon');
-    if (fav) fav.href = icon192;
-    if (apple) apple.href = icon512;
-
-    const manifestObj = {
-      name: "Psicología UACJ — Planificador Curricular",
-      short_name: "Psico UACJ",
-      description: "Mapa curricular, planeador de horarios y avance de Psicología ICSA UACJ.",
-      start_url: "./",
-      scope: "./",
-      display: "standalone",
-      orientation: "any",
-      background_color: "#f4f1fa",
-      theme_color: "#3b0764",
-      icons: [
-        { src: icon192, sizes: "192x192", type: "image/png", purpose: "any maskable" },
-        { src: icon512, sizes: "512x512", type: "image/png", purpose: "any maskable" }
-      ]
-    };
-
-    const manifestBlob = new Blob([JSON.stringify(manifestObj)], { type: 'application/manifest+json' });
-    const manifestUrl = URL.createObjectURL(manifestBlob);
-    const manifestEl = document.getElementById('dynamicManifest');
-    if (manifestEl) manifestEl.href = manifestUrl;
-
-    if ('serviceWorker' in navigator && (window.location.protocol === 'https:' || window.location.hostname === 'localhost')) {
-      const swCode = `
-        const CACHE_NAME = 'uacj-psico-v3';
-        self.addEventListener('install', (e) => { self.skipWaiting(); });
-        self.addEventListener('activate', (e) => { e.waitUntil(self.clients.claim()); });
-        self.addEventListener('fetch', (e) => {
-          if (e.request.method !== 'GET') return;
-          e.respondWith(
-            fetch(e.request).then((res) => {
-              const copy = res.clone();
-              caches.open(CACHE_NAME).then((cache) => cache.put(e.request, copy)).catch(() => {});
-              return res;
-            }).catch(() => caches.match(e.request))
-          );
-        });
-      `;
-      const swBlob = new Blob([swCode], { type: 'application/javascript' });
-      const swUrl = URL.createObjectURL(swBlob);
-      navigator.serviceWorker.register(swUrl).catch(() => {});
-    }
-  } catch (err) {}
-})();
-</script>
-<style>
-  :root {
-    --purple-deep: #2e1065;
-    --purple-dark: #4c1d95;
-    --purple-mid: #7c3aed;
-    --purple-soft: #ede9fe;
-    --berry: #be185d;
-    --berry-dark: #9d174d;
-    --berry-soft: #fdf2f8;
-    --berry-border: #f5d0e1;
-    --green: #059669;
-    --green-bg: #d1fae5;
-    --blue: #1d4ed8;
-    --blue-bg: #dbeafe;
-    --amber: #b45309;
-    --amber-bg: #fef3c7;
-    --red: #dc2626;
-    --red-bg: #fee2e2;
-    --bg: #f4f1fa;
-    --surface: rgba(255, 255, 255, 0.94);
-    --surface-solid: #ffffff;
-    --surface-2: #f7f4fc;
-    --text: #181028;
-    --text-muted: #65597a;
-    --border: #e3dbf2;
-    --radius: 18px;
-    --shadow: 0 8px 24px rgba(46, 16, 101, 0.06);
-    --shadow-hover: 0 14px 32px rgba(91, 33, 182, 0.16);
-    --header-grad: linear-gradient(125deg, #2e1065 0%, #5b21b6 52%, #9d174d 100%);
-    --accent-grad: linear-gradient(135deg, #4c1d95, #be185d);
-  }
-
   body.dark-mode {
     --bg: #0f0b1a;
     --surface: rgba(26, 20, 43, 0.92);
@@ -289,7 +166,7 @@
     --text-muted: #a79bc2;
     --border: #332852;
     --shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
-    --shadow-hover: 0 14px 32px rgba(124, 58, 237, 0.25);
+    --shadow-hover: 0 14px 32px rgba(220, 38, 38, 0.25);
   }
 
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
@@ -307,24 +184,31 @@
     to { opacity: 1; transform: translateY(0) scale(1); }
   }
 
+  html {
+    max-width: 100vw;
+    overflow-x: hidden;
+  }
   body {
     margin: 0;
     font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
     background-color: var(--bg);
     background-image:
-      radial-gradient(at 0% 0%, rgba(167, 139, 250, 0.22) 0px, transparent 48%),
-      radial-gradient(at 100% 10%, rgba(244, 114, 182, 0.16) 0px, transparent 45%),
-      radial-gradient(at 50% 100%, rgba(196, 181, 253, 0.2) 0px, transparent 50%);
+      radial-gradient(at 0% 0%, rgba(220, 38, 38, 0.14) 0px, transparent 48%),
+      radial-gradient(at 100% 10%, rgba(37, 99, 235, 0.14) 0px, transparent 45%),
+      radial-gradient(at 50% 100%, rgba(254, 202, 202, 0.22) 0px, transparent 50%);
     background-attachment: fixed;
     color: var(--text);
     padding-bottom: 86px;
     min-height: 100vh;
+    width: 100%;
+    max-width: 100vw;
+    overflow-x: hidden;
     transition: background-color 0.25s ease, color 0.25s ease;
   }
   body.dark-mode {
     background-image:
-      radial-gradient(at 0% 0%, rgba(91, 33, 182, 0.25) 0px, transparent 50%),
-      radial-gradient(at 100% 10%, rgba(157, 23, 77, 0.18) 0px, transparent 45%);
+      radial-gradient(at 0% 0%, rgba(153, 27, 27, 0.25) 0px, transparent 50%),
+      radial-gradient(at 100% 10%, rgba(30, 58, 138, 0.22) 0px, transparent 45%);
   }
 
   /* Header & Responsive Navigation */
@@ -344,12 +228,19 @@
     display: flex;
     justify-content: space-between;
     align-items: center;
-    gap: 12px;
+    gap: 8px;
+    min-width: 0;
   }
   .brand-wrap {
     display: flex;
     align-items: center;
-    gap: 10px;
+    gap: 8px;
+    min-width: 0;
+    flex: 1;
+  }
+  .brand-wrap > div:last-child {
+    min-width: 0;
+    overflow: hidden;
   }
   .menu-hamburger-btn {
     width: 40px;
@@ -383,32 +274,7 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    border: 2px solid #3b0764;
-  }
-
-  /* Header & Responsive Navigation */
-  header {
-    position: sticky;
-    top: 0;
-    z-index: 35;
-    background: linear-gradient(125deg, #2e1065 0%, #5b21b6 52%, #9d174d 100%);
-    color: #fff;
-    padding: 12px 18px;
-    box-shadow: 0 8px 28px rgba(46, 16, 101, 0.25);
-    backdrop-filter: blur(12px);
-  }
-  .header-inner {
-    max-width: 1240px;
-    margin: 0 auto;
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: 12px;
-  }
-  .brand-wrap {
-    display: flex;
-    align-items: center;
-    gap: 10px;
+    border: 2px solid #450a0a;
   }
   .brand-emblem {
     width: 42px;
@@ -433,25 +299,25 @@
     stroke-linejoin: round;
     flex-shrink: 0;
   }
-  .svg-ico-sm {
-    width: 13px;
-    height: 13px;
-  }
-  .svg-ico-lg {
-    width: 20px;
-    height: 20px;
-  }
+  .svg-ico-sm { width: 13px; height: 13px; }
+  .svg-ico-lg { width: 20px; height: 20px; }
   .header-title {
-    font-size: 17px;
+    font-size: 16px;
     font-weight: 800;
     margin: 0;
     letter-spacing: -0.3px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
   .header-sub {
-    font-size: 11.5px;
+    font-size: 11px;
     opacity: 0.9;
     margin-top: 2px;
     font-weight: 500;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
   .desktop-nav {
     display: none;
@@ -492,8 +358,13 @@
   }
   .header-actions {
     display: flex;
-    gap: 7px;
+    gap: 6px;
     align-items: center;
+    flex-shrink: 0;
+  }
+  @media (max-width: 480px) {
+    .save-badge { display: none; }
+    header { padding: 10px 12px; }
   }
   .btn-pill {
     border: 1px solid rgba(255,255,255,0.32);
@@ -536,21 +407,27 @@
   /* Main Responsive Container */
   main {
     max-width: 1240px;
+    width: 100%;
     margin: 0 auto;
-    padding: 18px 16px 32px;
+    padding: 14px 12px 32px;
+    overflow-x: hidden;
   }
   .tab-view {
     animation: fadeSlideUp 0.32s cubic-bezier(0.22, 1, 0.36, 1) both;
+    max-width: 100%;
+    min-width: 0;
   }
 
   .card {
     background: var(--surface);
     backdrop-filter: blur(10px);
     border-radius: var(--radius);
-    padding: 16px 18px;
+    padding: 15px 15px;
     box-shadow: var(--shadow);
     border: 1px solid var(--border);
     margin-bottom: 14px;
+    max-width: 100%;
+    min-width: 0;
     transition: box-shadow 0.25s ease, transform 0.25s ease;
   }
   .section-title {
@@ -568,8 +445,8 @@
 
   /* Hero Dashboard Banner */
   .hero-summary {
-    background: linear-gradient(135deg, #ffffff 0%, #f7f3ff 65%, #fdf2f8 100%);
-    border: 1px solid #e4d8f8;
+    background: linear-gradient(135deg, #ffffff 0%, #fef2f2 65%, #eff6ff 100%);
+    border: 1px solid #fecaca;
     border-radius: 20px;
     padding: 16px 18px;
     margin-bottom: 14px;
@@ -579,7 +456,7 @@
     gap: 14px;
   }
   body.dark-mode .hero-summary {
-    background: linear-gradient(135deg, #1d1630 0%, #261c40 65%, #301934 100%);
+    background: linear-gradient(135deg, #271519 0%, #261c40 65%, #172554 100%);
     border-color: var(--border);
   }
   @media (min-width: 768px) {
@@ -601,7 +478,7 @@
     border: 1px solid var(--border);
     border-radius: 14px;
     padding: 10px 12px;
-    box-shadow: 0 2px 8px rgba(46, 16, 101, 0.04);
+    box-shadow: 0 2px 8px rgba(127, 29, 29, 0.04);
   }
   .hero-mini-stat .lbl { font-size: 11px; color: var(--text-muted); font-weight: 700; }
   .hero-mini-stat .val { font-size: 18px; font-weight: 800; color: var(--purple-dark); margin-top: 2px; }
@@ -632,7 +509,7 @@
   .stat-sub { font-size: 11.5px; color: var(--text-muted); margin-top: 3px; font-weight: 500; }
 
   .progress-wrap {
-    background: #e6dff5;
+    background: #fee2e2;
     border-radius: 999px;
     height: 13px;
     overflow: hidden;
@@ -641,7 +518,7 @@
   }
   .progress-bar {
     height: 100%;
-    background: linear-gradient(90deg, #5b21b6, #9333ea, #db2777);
+    background: linear-gradient(90deg, #991b1b, #dc2626, #1d4ed8);
     border-radius: 999px;
     transition: width 0.55s cubic-bezier(0.22, 1, 0.36, 1);
   }
@@ -672,8 +549,10 @@
     display: flex;
     gap: 7px;
     overflow-x: auto;
+    max-width: 100%;
     padding-bottom: 4px;
     margin-bottom: 8px;
+    -webkit-overflow-scrolling: touch;
   }
   .chip {
     border: 1.5px solid var(--border);
@@ -697,7 +576,7 @@
     background: linear-gradient(135deg, var(--purple-dark), var(--berry));
     color: #fff;
     border-color: transparent;
-    box-shadow: 0 4px 12px rgba(124, 58, 237, 0.28);
+    box-shadow: 0 4px 12px rgba(153, 27, 27, 0.28);
   }
   .search-input, .input-field, select {
     width: 100%;
@@ -714,12 +593,12 @@
   .search-input:focus, .input-field:focus, select:focus {
     outline: none;
     border-color: var(--purple-mid);
-    box-shadow: 0 0 0 3px rgba(124, 58, 237, 0.14);
+    box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.14);
   }
 
   /* Level Banner & Adaptive Course Grid */
   .level-banner {
-    background: linear-gradient(95deg, #2e1065 0%, #5b21b6 60%, #831843 100%);
+    background: var(--header-grad);
     color: #fff;
     padding: 11px 16px;
     border-radius: 14px;
@@ -729,7 +608,7 @@
     display: flex;
     justify-content: space-between;
     align-items: center;
-    box-shadow: 0 6px 16px rgba(46, 16, 101, 0.16);
+    box-shadow: 0 6px 16px rgba(69, 10, 10, 0.16);
   }
   .level-pill-count {
     background: rgba(255, 255, 255, 0.18);
@@ -741,27 +620,31 @@
 
   .courses-grid {
     display: grid;
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
     gap: 11px;
+    width: 100%;
   }
   @media (min-width: 620px) {
-    .courses-grid { grid-template-columns: repeat(2, 1fr); gap: 12px; }
+    .courses-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
   }
   @media (min-width: 1024px) {
-    .courses-grid { grid-template-columns: repeat(3, 1fr); gap: 14px; }
+    .courses-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
   }
 
-  /* Enhanced Course Cards ("Cuadritos") */
+  /* Enhanced Course Cards */
   .course-card {
     display: flex;
     align-items: stretch;
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
     background: var(--surface-solid);
     border: 1.5px solid var(--border);
     border-radius: 16px;
     overflow: hidden;
     cursor: pointer;
     position: relative;
-    box-shadow: 0 3px 10px rgba(46, 16, 101, 0.04);
+    box-shadow: 0 3px 10px rgba(69, 10, 10, 0.04);
     transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1),
                 box-shadow 0.22s cubic-bezier(0.22, 1, 0.36, 1),
                 border-color 0.2s ease,
@@ -774,7 +657,7 @@
     top: 0;
     bottom: 0;
     width: 5px;
-    background: linear-gradient(180deg, #8b5cf6, #ec4899);
+    background: linear-gradient(180deg, #dc2626, #1d4ed8);
     opacity: 0.75;
     transition: width 0.2s ease, opacity 0.2s ease;
   }
@@ -782,7 +665,7 @@
     .course-card:hover {
       transform: translateY(-4px) scale(1.01);
       box-shadow: var(--shadow-hover);
-      border-color: #a78bfa;
+      border-color: #f87171;
       z-index: 4;
     }
     .course-card:hover::before {
@@ -827,7 +710,7 @@
 
   .cred-strip {
     width: 36px;
-    background: linear-gradient(180deg, #ede9fe, #fce7f3);
+    background: linear-gradient(180deg, #fee2e2, #dbeafe);
     color: var(--purple-deep);
     display: flex;
     align-items: center;
@@ -838,10 +721,10 @@
     font-weight: 800;
     letter-spacing: 0.4px;
     flex-shrink: 0;
-    border-left: 1px solid rgba(167, 139, 250, 0.25);
+    border-left: 1px solid rgba(220, 38, 38, 0.22);
   }
   .course-card.dark-tone .cred-strip {
-    background: linear-gradient(180deg, #3b0764, #831843);
+    background: linear-gradient(180deg, #7f1d1d, #1e3a8a);
     color: #fff;
   }
   .course-card.approved .cred-strip {
@@ -870,6 +753,11 @@
     justify-content: space-between;
     align-items: flex-start;
     gap: 8px;
+    min-width: 0;
+  }
+  .course-top > div:first-child {
+    min-width: 0;
+    flex: 1;
   }
   .course-name {
     font-size: 13.8px;
@@ -877,6 +765,8 @@
     line-height: 1.28;
     color: var(--text);
     letter-spacing: -0.15px;
+    overflow-wrap: break-word;
+    word-break: break-word;
   }
   .quick-actions {
     display: flex;
@@ -916,6 +806,8 @@
     color: var(--text-muted);
     margin-top: 6px;
     line-height: 1.35;
+    overflow-wrap: break-word;
+    word-break: break-word;
   }
   .badges {
     display: flex;
@@ -933,7 +825,7 @@
   .b-plan { background: var(--blue-bg); color: var(--blue); }
   .b-curr { background: var(--amber-bg); color: var(--amber); }
   .b-lock { background: #ede9f6; color: #5b5070; }
-  .b-avail { background: #f3e8ff; color: var(--purple-dark); }
+  .b-avail { background: #fee2e2; color: var(--purple-dark); }
 
   /* Floating Desktop Hover Tooltip */
   .hover-tooltip {
@@ -972,8 +864,8 @@
     font-weight: 800;
     padding: 2px 8px;
     border-radius: 999px;
-    background: rgba(167, 139, 250, 0.25);
-    color: #e9d5ff;
+    background: rgba(248, 113, 113, 0.25);
+    color: #fecaca;
   }
   .ht-title {
     font-size: 14px;
@@ -987,7 +879,7 @@
     border-top: 1px solid rgba(255, 255, 255, 0.1);
     color: #e2d9f3;
   }
-  .ht-row strong { color: #f9a8d4; }
+  .ht-row strong { color: #fca5a5; }
 
   /* Two-Column Adaptive Layout for Planner & Current on Tablet/Desktop */
   .split-layout {
@@ -1019,7 +911,7 @@
     grid-template-columns: repeat(4, 1fr);
     z-index: 40;
     padding: 7px 6px 9px;
-    box-shadow: 0 -6px 20px rgba(46, 16, 101, 0.08);
+    box-shadow: 0 -6px 20px rgba(69, 10, 10, 0.08);
   }
   .nav-btn {
     border: none;
@@ -1040,7 +932,7 @@
   .nav-btn span.ico { font-size: 19px; transition: transform 0.2s ease; }
   .nav-btn.active {
     color: var(--purple-deep);
-    background: linear-gradient(135deg, #ede9fe, #fce7f3);
+    background: linear-gradient(135deg, #fee2e2, #dbeafe);
   }
   .nav-btn.active span.ico { transform: scale(1.12); }
 
@@ -1061,8 +953,8 @@
   }
   .btn:hover { transform: translateY(-1px); filter: brightness(1.04); }
   .btn:active { transform: scale(0.97); }
-  .btn-primary { background: linear-gradient(135deg, var(--purple-dark), var(--purple-mid)); color: #fff; box-shadow: 0 4px 12px rgba(91, 33, 182, 0.25); }
-  .btn-berry { background: linear-gradient(135deg, var(--berry), #db2777); color: #fff; box-shadow: 0 4px 12px rgba(190, 24, 93, 0.25); }
+  .btn-primary { background: linear-gradient(135deg, var(--purple-dark), var(--purple-mid)); color: #fff; box-shadow: 0 4px 12px rgba(153, 27, 27, 0.25); }
+  .btn-berry { background: linear-gradient(135deg, var(--berry), #2563eb); color: #fff; box-shadow: 0 4px 12px rgba(29, 78, 216, 0.25); }
   .btn-berry:active { background: var(--berry-dark); }
   .btn-blue { background: linear-gradient(135deg, #2563eb, #1d4ed8); color: #fff; }
   .btn-green { background: linear-gradient(135deg, #10b981, #059669); color: #fff; box-shadow: 0 4px 12px rgba(5, 150, 105, 0.24); }
@@ -1087,13 +979,13 @@
     vertical-align: top;
   }
   table.sched th {
-    background: linear-gradient(135deg, #2e1065, #5b21b6);
+    background: var(--header-grad);
     color: #fff;
     font-weight: 700;
   }
   .slot-pill {
-    background: linear-gradient(135deg, #f3e8ff, #fdf2f8);
-    border-left: 3.5px solid var(--berry);
+    background: linear-gradient(135deg, #fef2f2, #eff6ff);
+    border-left: 3.5px solid var(--purple-mid);
     padding: 6px 7px;
     border-radius: 8px;
     margin-bottom: 5px;
@@ -1156,14 +1048,14 @@
     width: 40px;
     height: 4px;
     border-radius: 999px;
-    background: #e5c6d4;
+    background: #bfdbfe;
     margin: 0 auto 12px;
   }
   .berry-label {
     display: block;
     font-size: 12.5px;
     font-weight: 700;
-    color: #3d2431;
+    color: #1e293b;
     margin-bottom: 6px;
   }
   .berry-input {
@@ -1173,7 +1065,7 @@
     border: 1.5px solid var(--berry-border);
     background: var(--berry-soft);
     font-size: 14px;
-    color: #24121b;
+    color: #0f172a;
     outline: none;
     margin-bottom: 14px;
     font-family: inherit;
@@ -1193,7 +1085,7 @@
     border-radius: 13px;
     border: 1.5px solid var(--berry-border);
     background: var(--berry-soft);
-    color: #5c3a4b;
+    color: #1e3a8a;
     font-size: 13px;
     font-weight: 700;
     font-family: inherit;
@@ -1204,7 +1096,7 @@
     background: var(--berry);
     color: #fff;
     border-color: var(--berry);
-    box-shadow: 0 3px 8px rgba(190, 24, 93, 0.25);
+    box-shadow: 0 3px 8px rgba(29, 78, 216, 0.25);
   }
   .berry-mode-box {
     display: grid;
@@ -1225,13 +1117,13 @@
     font-family: inherit;
     cursor: pointer;
     background: transparent;
-    color: #694557;
+    color: #334155;
     transition: all 0.14s ease;
   }
   .berry-mode-btn.active {
     background: var(--berry);
     color: #fff;
-    box-shadow: 0 2px 6px rgba(190, 24, 93, 0.22);
+    box-shadow: 0 2px 6px rgba(29, 78, 216, 0.22);
   }
   .berry-time-grid {
     display: grid;
@@ -1251,7 +1143,7 @@
     padding: 13px;
     border-radius: 14px;
     border: none;
-    background: linear-gradient(135deg, var(--berry), #db2777);
+    background: var(--accent-grad);
     color: #fff;
     font-size: 14.5px;
     font-weight: 800;
@@ -1265,7 +1157,7 @@
     border-radius: 14px;
     border: 1.5px solid var(--berry-border);
     background: var(--berry-soft);
-    color: #3d2431;
+    color: #1e293b;
     font-size: 14px;
     font-weight: 700;
     font-family: inherit;
@@ -1326,12 +1218,12 @@
     background: rgba(20, 15, 34, 0.95);
   }
   body.dark-mode .slot-pill {
-    background: linear-gradient(135deg, #2d1f4d, #3b1936);
+    background: linear-gradient(135deg, #2d1f4d, #1e293b);
   }
   body.dark-mode .section-title,
   body.dark-mode .stat-val,
   body.dark-mode .hero-mini-stat .val {
-    color: #e9d5ff;
+    color: #fca5a5;
   }
 
   /* Slide-Over Hamburger Drawer */
@@ -1385,7 +1277,7 @@
   .drawer-item.active {
     background: var(--accent-grad);
     color: #fff;
-    box-shadow: 0 6px 16px rgba(91, 33, 182, 0.24);
+    box-shadow: 0 6px 16px rgba(153, 27, 27, 0.24);
   }
   .swatch-grid {
     display: grid;
@@ -1407,7 +1299,7 @@
     transition: transform 0.15s ease, border-color 0.18s ease;
   }
   .swatch-card:hover { transform: translateY(-2px); }
-  .swatch-card.active { border-color: var(--purple-mid); box-shadow: 0 0 0 3px rgba(124, 58, 237, 0.18); }
+  .swatch-card.active { border-color: var(--purple-mid); box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.18); }
   .swatch-bar {
     height: 24px;
     border-radius: 8px;
@@ -1575,7 +1467,6 @@ const MAX_SEMESTER_CREDITS = 74;
 
 const COURSES = [
   // ===================== PRINCIPIANTE =====================
-  // Columna 1 (59 créd.)
   { id: "fisico-quimica", code: "MED986614", name: "Físico-Química", credits: 12, type: "Obligatoria", level: "Principiante", col: 1, dark: true, prereqs: [] },
   { id: "biologia-celular", code: "BAS988914", name: "Biología Celular y Molecular", credits: 10, type: "Obligatoria", level: "Principiante", col: 1, dark: false, prereqs: [] },
   { id: "nomenclatura-medica", code: "MED986214", name: "Nomenclatura Médica", credits: 4, type: "Obligatoria", level: "Principiante", col: 1, dark: true, prereqs: [] },
@@ -1583,14 +1474,12 @@ const COURSES = [
   { id: "competencias-comunicativas", code: "HUM215600", name: "Competencias Comunicativas con Enfoque de Género", credits: 8, type: "Obligatoria", level: "Principiante", col: 1, dark: true, prereqs: [] },
   { id: "etica-filosofia-medicina", code: "MED986414", name: "Ética y Filosofía de la Medicina", credits: 4, type: "Obligatoria", level: "Principiante", col: 1, dark: false, prereqs: [] },
 
-  // Columna 2 (59 créd.)
   { id: "bioquimica-general", code: "BAS000800", name: "Bioquímica General", credits: 12, type: "Obligatoria", level: "Principiante", col: 2, dark: false, prereqs: ["fisico-quimica", "biologia-celular", "tics-salud"] },
   { id: "embriologia-humana", code: "BAS980900", name: "Embriología Humana", credits: 6, type: "Obligatoria", level: "Principiante", col: 2, dark: true, prereqs: ["biologia-celular", "nomenclatura-medica"] },
   { id: "anatomia-humana-1", code: "BAS000194", name: "Anatomía Humana I", credits: 15, type: "Obligatoria", level: "Principiante", col: 2, dark: false, prereqs: ["nomenclatura-medica", "fisico-quimica"] },
   { id: "microbiologia-1", code: "BAS001094", name: "Microbiología I", credits: 11, type: "Obligatoria", level: "Principiante", col: 2, dark: true, prereqs: ["biologia-celular", "fisico-quimica"] },
   { id: "histologia-general", code: "BAS981000", name: "Histología General", credits: 15, type: "Obligatoria", level: "Principiante", col: 2, dark: false, prereqs: ["biologia-celular", "tics-salud"] },
 
-  // Columna 3 (70 créd.)
   { id: "bioquimica-medica", code: "BAS982000", name: "Bioquímica Médica", credits: 8, type: "Obligatoria", level: "Principiante", col: 3, dark: true, prereqs: ["bioquimica-general"] },
   { id: "metodologia-investigacion-salud", code: "MED986514", name: "Metodología de la Investigación en Salud", credits: 6, type: "Obligatoria", level: "Principiante", col: 3, dark: false, prereqs: ["tics-salud", "etica-filosofia-medicina"], minCredits: 80 },
   { id: "anatomia-humana-2", code: "BAS000494", name: "Anatomía Humana II", credits: 15, type: "Obligatoria", level: "Principiante", col: 3, dark: true, prereqs: ["anatomia-humana-1"] },
@@ -1598,7 +1487,6 @@ const COURSES = [
   { id: "histopatologia", code: "MED986814", name: "Histopatología", credits: 15, type: "Obligatoria", level: "Principiante", col: 3, dark: true, prereqs: ["histologia-general", "anatomia-humana-1"] },
   { id: "fisiologia-humana-1", code: "BAS000500", name: "Fisiología Humana I", credits: 15, type: "Obligatoria", level: "Principiante", col: 3, dark: false, prereqs: ["bioquimica-general", "anatomia-humana-1"] },
 
-  // Columna 4 (65 créd.)
   { id: "farmacologia-medica", code: "MED982900", name: "Farmacología Médica", credits: 10, type: "Obligatoria", level: "Principiante", col: 4, dark: false, prereqs: ["bioquimica-medica", "fisiologia-humana-1", "microbiologia-2"] },
   { id: "estadistica-descriptiva", code: "PEC008300", name: "Estadística Descriptiva", credits: 6, type: "Obligatoria", level: "Principiante", col: 4, dark: true, prereqs: ["metodologia-investigacion-salud"] },
   { id: "anatomia-por-imagen", code: "MED985100", name: "Anatomía por Imagen", credits: 6, type: "Obligatoria", level: "Principiante", col: 4, dark: false, prereqs: ["anatomia-humana-2"] },
@@ -1608,7 +1496,6 @@ const COURSES = [
   { id: "salud-comunitaria-1", code: "MED982100", name: "Salud Comunitaria I", credits: 18, type: "Obligatoria", level: "Principiante", col: 4, dark: false, prereqs: ["metodologia-investigacion-salud", "anatomia-humana-2", "fisiologia-humana-1", "microbiologia-2"] },
 
   // ===================== INTERMEDIO =====================
-  // Columna 1 (74 créd.)
   { id: "terapeutica-medica", code: "MED986914", name: "Terapéutica Médica", credits: 15, type: "Obligatoria", level: "Intermedio", col: 1, dark: true, prereqs: ["fisiologia-humana-2", "farmacologia-medica"] },
   { id: "estadistica-inferencial", code: "PEC008900", name: "Estadística Inferencial", credits: 6, type: "Obligatoria", level: "Intermedio", col: 1, dark: false, prereqs: ["estadistica-descriptiva"] },
   { id: "propedeutica-medica", code: "MED986314P", name: "Propedéutica Médica", credits: 20, type: "Obligatoria", level: "Intermedio", col: 1, dark: true, prereqs: ["fisiologia-humana-2", "taller-integracion-1", "farmacologia-medica"] },
@@ -1616,7 +1503,6 @@ const COURSES = [
   { id: "habilidades-medico-quirurgicas", code: "MED990814", name: "Habilidades Médico Quirúrgicas", credits: 10, type: "Obligatoria", level: "Intermedio", col: 1, dark: true, prereqs: ["fisiologia-humana-2", "farmacologia-medica", "taller-integracion-1"] },
   { id: "salud-comunitaria-2", code: "MED987014", name: "Salud Comunitaria II", credits: 15, type: "Obligatoria", level: "Intermedio", col: 1, dark: false, prereqs: ["salud-comunitaria-1", "taller-integracion-1"] },
 
-  // Columna 2 (61 créd.)
   { id: "cardiologia", code: "MED987214", name: "Cardiología", credits: 18, type: "Obligatoria", level: "Intermedio", col: 2, dark: false, prereqs: ["propedeutica-medica", "terapeutica-medica"] },
   { id: "cirugia-general", code: "MED984500", name: "Cirugía General", credits: 18, type: "Obligatoria", level: "Intermedio", col: 2, dark: true, prereqs: ["propedeutica-medica", "habilidades-medico-quirurgicas"] },
   { id: "endocrinologia", code: "MED984600", name: "Endocrinología", credits: 7, type: "Obligatoria", level: "Intermedio", col: 2, dark: false, prereqs: ["propedeutica-medica", "terapeutica-medica"] },
@@ -1624,7 +1510,6 @@ const COURSES = [
   { id: "inmunologia-medica", code: "MED982800", name: "Inmunología Médica", credits: 6, type: "Obligatoria", level: "Intermedio", col: 2, dark: false, prereqs: ["genetica-medica"] },
   { id: "medicina-basada-evidencias", code: "MED020494", name: "Medicina Basada en Evidencias", credits: 8, type: "Obligatoria", level: "Intermedio", col: 2, dark: true, prereqs: ["estadistica-inferencial"] },
 
-  // Columna 3 (54 créd.)
   { id: "ortopedia", code: "MED987514", name: "Ortopedia", credits: 10, type: "Obligatoria", level: "Intermedio", col: 3, dark: true, prereqs: ["cirugia-general", "cardiologia"] },
   { id: "urologia", code: "MED987614", name: "Urología", credits: 8, type: "Obligatoria", level: "Intermedio", col: 3, dark: false, prereqs: ["cirugia-general", "cardiologia"] },
   { id: "investigacion-clinica-1", code: "MED988734", name: "Investigación Clínica I", credits: 6, type: "Obligatoria", level: "Intermedio", col: 3, dark: true, prereqs: ["metodologia-investigacion-salud", "medicina-basada-evidencias", "estadistica-inferencial"] },
@@ -1635,7 +1520,6 @@ const COURSES = [
   { id: "sexualidad-humana", code: "MED240704", name: "Sexualidad Humana", credits: 8, type: "Obligatoria", level: "Intermedio", col: 3, dark: false, prereqs: [], minCredits: 380, note: "Prerrequisito: 380 créditos" },
 
   // ===================== AVANZADO =====================
-  // Columna 1 (69 créd.)
   { id: "oftalmologia", code: "MED985900", name: "Oftalmología", credits: 5, type: "Obligatoria", level: "Avanzado", col: 1, dark: true, prereqs: [], minCredits: 420, note: "Prerrequisito: 420 créditos" },
   { id: "epidemiologia", code: "MED040594", name: "Epidemiología", credits: 6, type: "Obligatoria", level: "Avanzado", col: 1, dark: false, prereqs: ["investigacion-clinica-1"] },
   { id: "geriatria", code: "MED988014", name: "Geriatría", credits: 6, type: "Obligatoria", level: "Avanzado", col: 1, dark: true, prereqs: ["clinica-del-dolor", "ortopedia", "urologia"] },
@@ -1644,7 +1528,6 @@ const COURSES = [
   { id: "otorrinolaringologia", code: "MED986000", name: "Otorrinolaringología", credits: 7, type: "Obligatoria", level: "Avanzado", col: 1, dark: false, prereqs: [], minCredits: 420, note: "Prerrequisito: 420 créditos" },
   { id: "medicina-comunitaria", code: "MED988114", name: "Medicina Comunitaria", credits: 15, type: "Obligatoria", level: "Avanzado", col: 1, dark: true, prereqs: ["investigacion-clinica-1", "salud-comunitaria-2", "clinica-del-dolor"] },
 
-  // Columna 2 (65 créd.)
   { id: "pediatria", code: "MED988214", name: "Pediatría", credits: 18, type: "Obligatoria", level: "Avanzado", col: 2, dark: false, prereqs: ["cirugia-general", "gastroenterologia", "urologia", "otorrinolaringologia"] },
   { id: "gineco-obstetricia", code: "MED988314", name: "Gineco-Obstetricia", credits: 18, type: "Obligatoria", level: "Avanzado", col: 2, dark: true, prereqs: ["cirugia-general", "neumologia", "gastroenterologia", "urologia"] },
   { id: "topicos-medicina-laboral", code: "MED988414", name: "Tópicos Selectos de Medicina Laboral y Legal", credits: 8, type: "Obligatoria", level: "Avanzado", col: 2, dark: false, prereqs: [], minCredits: 500, note: "Prerrequisito: 500 créditos" },
@@ -1652,7 +1535,6 @@ const COURSES = [
   { id: "nefrologia", code: "MED987914", name: "Nefrología", credits: 8, type: "Obligatoria", level: "Avanzado", col: 2, dark: false, prereqs: ["gastroenterologia", "neumologia"] },
   { id: "nutricion-medica", code: "MED984900", name: "Nutrición Médica", credits: 6, type: "Obligatoria", level: "Avanzado", col: 2, dark: true, prereqs: [], minCredits: 500, note: "Prerrequisito: 500 créditos" },
 
-  // Columna 3 (67 créd.)
   { id: "taller-integracion-2", code: "MED988514", name: "Taller de Integración II", credits: 8, type: "Obligatoria", level: "Avanzado", col: 3, dark: true, prereqs: ["gineco-obstetricia", "infectologia", "pediatria", "nefrologia"] },
   { id: "medicina-urgencias", code: "MED988614", name: "Medicina en Urgencias", credits: 15, type: "Obligatoria", level: "Avanzado", col: 3, dark: false, prereqs: ["gineco-obstetricia", "infectologia", "pediatria", "nefrologia"] },
   { id: "competencias-ciudadania", code: "HUM215800", name: "Competencias del Ejercicio de la Ciudadanía con Enfoque de Género", credits: 10, type: "Obligatoria", level: "Avanzado", col: 3, dark: true, prereqs: ["competencias-desarrollo", "epidemiologia"], minCredits: 575 },
@@ -1660,7 +1542,6 @@ const COURSES = [
   { id: "neurologia", code: "MED988814N", name: "Neurología", credits: 18, type: "Obligatoria", level: "Avanzado", col: 3, dark: true, prereqs: ["gineco-obstetricia", "infectologia", "pediatria"] },
   { id: "dermatologia", code: "MED988814", name: "Dermatología", credits: 8, type: "Obligatoria", level: "Avanzado", col: 3, dark: false, prereqs: [], minCredits: 575, note: "Prerrequisito: 575 créditos" },
 
-  // Columna 4 (Titulación / Campos Clínicos)
   { id: "internado-rotatorio", code: "MED911204", name: "Internado Rotatorio de Pregrado", credits: 1, type: "Obligatoria", level: "Avanzado", col: 4, dark: true, prereqs: [], minCredits: 656, note: "Prerrequisito: 656 créditos" },
   { id: "servicio-social", code: "MED982700", name: "Servicio Social", credits: 0, type: "Obligatoria", level: "Avanzado", col: 4, dark: false, prereqs: ["internado-rotatorio"], minCredits: 657, note: "Prerrequisito: Internado Rotatorio (657 créditos)" },
 
@@ -1816,7 +1697,7 @@ function loadInitialState() {
 function restoreFromIndexedDBIfNeeded() {
   try {
     if (localStorage.getItem(STORAGE_KEY)) return;
-    const req = indexedDB.open("UACJPsicoDB", 1);
+    const req = indexedDB.open("UACJMedDB", 1);
     req.onupgradeneeded = () => {
       if (!req.result.objectStoreNames.contains("kv")) {
         req.result.createObjectStore("kv");
@@ -1860,7 +1741,7 @@ function saveState() {
 
 function saveToIndexedDB(data) {
   try {
-    const req = indexedDB.open("UACJPsicoDB", 1);
+    const req = indexedDB.open("UACJMedDB", 1);
     req.onupgradeneeded = () => {
       req.result.createObjectStore("kv");
     };
@@ -2252,6 +2133,9 @@ function renderMapTab() {
 
     <div class="map-toolbar">
       <input class="search-input" type="search" placeholder="Buscar materia por nombre o clave..." value="${mapSearch}" oninput="mapSearch=this.value; render();">
+      <div class="filters">
+        <button class="chip ${mapFilter==='all'?'active':''}" onclick="mapFilter='all'; render()">Todas (${COURSES.length})</button>
+        <button class="chip ${mapFilter==='available'?'active':''}" onclick="mapFilter='available'; render()">Disponibles (${availCount})</button>
         <button class="chip ${mapFilter==='missing'?'active':''}" onclick="mapFilter='missing'; render()">Faltantes (${COURSES.length - state.approvedIds.length})</button>
         <button class="chip ${mapFilter==='planned'?'active':''}" onclick="mapFilter='planned'; render()">Planeadas (${state.plannedIds.length})</button>
         <button class="chip ${mapFilter==='approved'?'active':''}" onclick="mapFilter='approved'; render()">Aprobadas (${state.approvedIds.length})</button>
@@ -2488,12 +2372,12 @@ function renderGroupModal() {
     <div class="sheet-handle"></div>
     <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;margin-bottom:14px;">
       <div>
-        <h2 style="margin:0;font-size:19px;font-weight:800;color:#24121b;">
+        <h2 style="margin:0;font-size:19px;font-weight:800;color:#0f172a;">
           ${isEdit ? "Editar opción de horario" : "Nueva opción de horario"}
         </h2>
-        <div style="font-size:13px;color:#7a5a6a;margin-top:2px;">${course ? course.name : ""}</div>
+        <div style="font-size:13px;color:#475569;margin-top:2px;">${course ? course.name : ""}</div>
       </div>
-      <button onclick="closeModal('groupModal')" style="border:none;background:transparent;font-size:20px;color:#7a5a6a;cursor:pointer;padding:2px 6px;">✕</button>
+      <button onclick="closeModal('groupModal')" style="border:none;background:transparent;font-size:20px;color:#475569;cursor:pointer;padding:2px 6px;">✕</button>
     </div>
 
     <input type="text" class="berry-input" placeholder="Nombre del docente / profesor"
@@ -2522,8 +2406,8 @@ function renderGroupModal() {
 
     ${scheduleFieldsHtml}
 
-    <label class="berry-label">Salón / Edificio (opcional)</label>
-    <input type="text" class="berry-input" placeholder="Ej. Edif. X-204"
+    <label class="berry-label">Salón / Hospital / Edificio (opcional)</label>
+    <input type="text" class="berry-input" placeholder="Ej. Edif. B-104 / HGR 66"
            value="${escAttr(d.room)}" oninput="groupModalDraft.room=this.value">
 
     <label class="berry-label">Grupo / NRC (opcional)</label>
@@ -2750,10 +2634,10 @@ function renderPlannerTab() {
               return `
                 <div style="display:flex;justify-content:space-between;align-items:center;background:var(--berry-soft);border:1px solid var(--berry-border);padding:8px 10px;border-radius:11px;margin-bottom:6px;font-size:12px;gap:8px;">
                   <div style="min-width:0;">
-                    <div style="font-weight:800;color:#24121b;">
-                      ${title} ${g.room ? `<span style="font-weight:600;color:#7a5a6a;">· ${g.room}</span>` : ""}
+                    <div style="font-weight:800;color:#0f172a;">
+                      ${title} ${g.room ? `<span style="font-weight:600;color:#475569;">· ${g.room}</span>` : ""}
                     </div>
-                    <div style="color:#5c3a4b;margin-top:2px;">${scheduleSummary}</div>
+                    <div style="color:#1e3a8a;margin-top:2px;">${scheduleSummary}</div>
                     ${g.note ? `<div style="font-size:11px;color:var(--berry);font-weight:600;margin-top:2px;">📝 ${g.note}</div>` : ""}
                   </div>
                   <div class="row-flex" style="gap:4px;flex-shrink:0;">
@@ -2866,6 +2750,15 @@ function renderPlannerTab() {
 
 // --- CURRENT SEMESTER & TASKS ---
 let taskFilterCourse = "all";
+
+function markCurrentCourseApproved(cid) {
+  state.currentIds = state.currentIds.filter(x => x !== cid);
+  state.currentSchedule = state.currentSchedule.filter(s => s.courseId !== cid);
+  if (!state.approvedIds.includes(cid)) state.approvedIds.push(cid);
+  saveState();
+  showToast("Materia aprobada ✓");
+  render();
+}
 
 function addTask() {
   const titleEl = document.getElementById("newTaskTitle");
@@ -2986,8 +2879,8 @@ function renderTasksTab() {
           ${courseOptionsList.map(c => `<option value="${c.id}">${c.name}</option>`).join("")}
         </select>
 
-        <label class="berry-label">Título de la tarea / examen / lectura</label>
-        <input type="text" id="newTaskTitle" class="input-field" placeholder="Ej. Subir reporte de entrevista a Campus Virtual">
+        <label class="berry-label">Título de la tarea / examen / práctica</label>
+        <input type="text" id="newTaskTitle" class="input-field" placeholder="Ej. Reporte de práctica de Fisiología / Caso clínico">
 
         <div class="berry-time-grid">
           <div>
@@ -3199,7 +3092,7 @@ function renderCurrentTab() {
             <input type="date" id="newTaskDate" class="input-field" style="flex:1;margin-bottom:6px;">
           </div>
           <div class="row-flex">
-            <input type="text" id="newTaskTitle" class="input-field" style="flex:2;margin-bottom:6px;" placeholder="Ej. Ensayo de Psicopatología / Examen parcial">
+            <input type="text" id="newTaskTitle" class="input-field" style="flex:2;margin-bottom:6px;" placeholder="Ej. Reporte de práctica / Examen departamental">
             <button class="btn btn-primary" style="margin-bottom:6px;" onclick="addTask()">+ Agregar</button>
           </div>
 
@@ -3296,7 +3189,7 @@ function renderProgressTab() {
       <div class="stat-box">
         <div class="stat-label">Créditos Restantes</div>
         <div class="stat-val" style="color:var(--purple-mid);">${Math.max(0, TOTAL_CREDITS_PLAN - appCreds)}</div>
-        <div class="stat-sub">Aprox. ${Math.ceil(Math.max(0, TOTAL_CREDITS_PLAN - appCreds) / 45)} semestres</div>
+        <div class="stat-sub">Aprox. ${Math.ceil(Math.max(0, TOTAL_CREDITS_PLAN - appCreds) / 55)} semestres</div>
       </div>
     </div>
 
