@@ -1120,7 +1120,6 @@
               <stop offset="100%" stop-color="#0369a1"/>
             </linearGradient>
           </defs>
-          <!-- Cruz médica + Vara de Esculapio estilizada -->
           <rect x="46" y="14" width="28" height="92" rx="7" fill="url(#medGradHdr)" opacity="0.22"/>
           <rect x="14" y="46" width="92" height="28" rx="7" fill="url(#medGradHdr)" opacity="0.22"/>
           <rect x="55" y="12" width="10" height="96" rx="5" fill="url(#medGradHdr)"/>
@@ -1354,7 +1353,6 @@ const COURSES = [
   { id: "opt-ingles-medicina", code: "PENDIENTE", name: "Inglés para el Ejercicio de la Medicina", credits: 8, type: "Optativa", level: "Optativas", col: 2, dark: true, prereqs: [], note: "Req: Inglés Comunicativo (Avanzado)" }
 ];
 
-const STORAGE_KEY = "uacj_medico_cirujano_planner_v1";
 const EMBEDDED_STATE = null;
 const DAYS = ["Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado"];
 const DAYS_SHORT = ["Lun", "Mar", "Mié", "Jue", "Vie", "Sáb"];
@@ -1393,18 +1391,9 @@ function loadInitialState() {
     if (hash && hash.startsWith("#data=")) {
       const decoded = JSON.parse(decodeURIComponent(escape(atob(hash.slice(6)))));
       if (decoded && Array.isArray(decoded.approvedIds)) {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(decoded));
         history.replaceState(null, "", window.location.pathname + window.location.search);
         return { ...defaultState(), ...decoded };
       }
-    }
-  } catch (e) {}
-
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (raw) {
-      const parsed = JSON.parse(raw);
-      return { ...defaultState(), ...parsed, settings: { ...defaultState().settings, ...(parsed.settings || {}) } };
     }
   } catch (e) {}
 
@@ -1416,38 +1405,16 @@ function loadInitialState() {
 
 function saveState() {
   state.updatedAt = new Date().toISOString();
-  try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-    saveToIndexedDB(state);
-    const el = document.getElementById("saveText");
-    if (el) {
-      const t = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
-      el.textContent = t;
-    }
-  } catch (e) {}
+  const el = document.getElementById("saveText");
+  if (el) {
+    const t = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+    el.textContent = (window._cloudSyncReady ? "Nube " : "Listo ") + t;
+  }
+  if (typeof window._pushCloudState === "function") {
+    window._pushCloudState();
+  }
   updateTaskBadges();
 }
-
-function saveToIndexedDB(data) {
-  try {
-    const req = indexedDB.open("UACJMedicinaDB", 1);
-    req.onupgradeneeded = () => {
-      if (!req.result.objectStoreNames.contains("kv")) req.result.createObjectStore("kv");
-    };
-    req.onsuccess = () => {
-      const tx = req.result.transaction("kv", "readwrite");
-      tx.objectStore("kv").put(data, "state");
-    };
-  } catch (e) {}
-}
-
-(function ensurePersistentStorage() {
-  try {
-    if (navigator.storage && navigator.storage.persist) {
-      navigator.storage.persist().catch(() => {});
-    }
-  } catch (e) {}
-})();
 
 function applyAppearance() {
   const s = state.settings || {};
@@ -1469,7 +1436,7 @@ function showToast(msg) {
   t.textContent = msg;
   t.classList.add("show");
   clearTimeout(window._toastTimer);
-  window._toastTimer = setTimeout(() => t.classList.remove("show"), 2500);
+  window._toastTimer = setTimeout(() => t.classList.remove("show"), 2600);
 }
 
 function getCourse(id) {
@@ -1589,8 +1556,8 @@ function showCardTooltip(e, id) {
   const missing = getMissingPrereqs(c);
 
   tip.innerHTML = `
-    <div style="font-weight:800;color:var(--primary);font-size:13px;margin-bottom:2px;">${c.name}</div>
-    <div style="font-size:10.5px;font-weight:700;color:var(--text-muted);margin-bottom:5px;">Clave: ${c.code} • ${c.level} • ${c.type} • <strong>${c.credits} cr.</strong></div>
+    <div style="font-weight:800;color:var(--primary);font-size:13px;margin-bottom:3px;">${c.name}</div>
+    <div style="color:var(--text-muted);margin-bottom:6px;">${c.code} • ${c.level} • <strong>${c.credits} créditos</strong></div>
     <div style="margin-bottom:5px;">
       <strong>Estado:</strong> ${isApp ? "Aprobada" : (unlocked ? "Disponible para cursar" : "Bloqueada (" + missing.join(", ") + ")")}
     </div>
@@ -1633,14 +1600,13 @@ function openCourseDetail(id) {
   let html = `
     <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;">
       <div>
-        <span class="badge b-avail">${c.code} • ${c.level} • ${c.type} • ${c.credits} créditos</span>
+        <span class="badge b-avail">${c.code} • ${c.level} • ${c.credits} créditos</span>
         <h2 style="margin:6px 0 4px;font-size:18px;color:var(--primary);">${c.name}</h2>
       </div>
       <button class="btn btn-outline btn-sm" onclick="closeModal('detailModal')">✕</button>
     </div>
     <p style="font-size:13px;color:var(--text-muted);margin:6px 0 12px;">
-      <strong>Requisitos:</strong> ${c.prereqs.length ? c.prereqs.map(p => getCourse(p)?.name || p).join(", ") : (c.note || "Ninguno (entrada libre)")}
-      ${c.prereqs.length && c.note ? `<br><span style="font-size:12px;">(${c.note})</span>` : ""}
+      <strong>Prerrequisitos:</strong> ${c.prereqs.length ? c.prereqs.map(p => getCourse(p)?.name || p).join(", ") : (c.note || "Ninguno (entrada libre)")}
     </p>
   `;
 
@@ -1670,9 +1636,9 @@ function openCourseDetail(id) {
   </div>
 
   <div style="margin-top:14px;padding-top:12px;border-top:1px solid var(--border);">
-    <div style="font-size:12.5px;font-weight:800;margin-bottom:6px;color:var(--primary);">Tareas y prácticas de esta materia (${courseTasks.length})</div>
+    <div style="font-size:12.5px;font-weight:800;margin-bottom:6px;color:var(--primary);">Tareas / Prácticas de esta materia (${courseTasks.length})</div>
     <div class="row-flex">
-      <input type="text" id="modalQuickTaskTitle" class="input-field" style="flex:2;margin-bottom:4px;" placeholder="Ej. Reporte de laboratorio, caso clínico...">
+      <input type="text" id="modalQuickTaskTitle" class="input-field" style="flex:2;margin-bottom:4px;" placeholder="Nueva tarea, caso clínico o guardia...">
       <input type="datetime-local" id="modalQuickTaskDue" class="input-field" style="flex:1.4;margin-bottom:4px;">
       <button class="btn btn-primary btn-sm" style="margin-bottom:4px;" onclick="addQuickTaskForCourse('${id}')">+ Añadir</button>
     </div>
@@ -1709,7 +1675,7 @@ function renderCourseCard(c) {
   else if (!unlocked) cls += " locked";
 
   const prereqText = c.prereqs.length
-    ? "Req: " + c.prereqs.map(p => getCourse(p)?.name || p).join(" / ") + (c.minCredits ? ` (+${c.minCredits} cr.)` : "")
+    ? "Req: " + c.prereqs.map(p => getCourse(p)?.name || p).join(" / ")
     : (c.note || "Sin seriación");
 
   let statusBadge = "";
@@ -1768,7 +1734,7 @@ function renderMapTab() {
     if (mapFilter === "optativas" && c.type !== "Optativa") return false;
     if (mapSearch.trim()) {
       const q = mapSearch.toLowerCase();
-      if (!c.name.toLowerCase().includes(q) && !c.code.toLowerCase().includes(q)) return false;
+      if (!c.name.toLowerCase().includes(q) && !(c.code || "").toLowerCase().includes(q)) return false;
     }
     return true;
   });
@@ -1780,10 +1746,9 @@ function renderMapTab() {
     if (!list.length) return;
     const lvlApp = COURSES.filter(c => c.level === lvl && state.approvedIds.includes(c.id)).length;
     const lvlTot = COURSES.filter(c => c.level === lvl).length;
-    const titleText = lvl === "Optativas" ? "Catálogo de Optativas (24 créd. requeridos)" : `Nivel ${lvl}`;
     levelsHtml += `
       <div class="level-banner">
-        <span>${titleText}</span>
+        <span>${lvl === "Optativas" ? "Catálogo de Optativas (Req. 24 créd.)" : "Nivel " + lvl}</span>
         <span style="font-size:12px;font-weight:700;">${lvlApp}/${lvlTot} aprobadas</span>
       </div>
       <div class="courses-grid">
@@ -1811,10 +1776,10 @@ function renderMapTab() {
         <div style="min-width:0;">
           <div style="font-size:15.5px;font-weight:800;">${appCreds} / ${TOTAL_CREDITS_PLAN} créditos aprobados</div>
           <div style="font-size:12px;opacity:0.92;margin-top:2px;">
-            ${state.approvedIds.length} materias aprobadas • Planeadas: <strong>${planCreds}/${MAX_SEMESTER_CREDITS} cr.</strong>
+            ${state.approvedIds.length} de ${COURSES.length} materias • Planeadas: <strong>${planCreds}/${MAX_SEMESTER_CREDITS} cr.</strong>
           </div>
           <div style="font-size:11px;opacity:0.85;margin-top:4px;">
-            Busca por nombre o clave (ej. BAS000194) o toca una materia para ver seriación.
+            Toca una materia para ver clave, prerrequisitos, destrabes y tareas.
           </div>
         </div>
       </div>
@@ -1828,7 +1793,7 @@ function renderMapTab() {
       </div>
     </div>
 
-    <input class="search-input" type="search" placeholder="Buscar materia por nombre o clave (ej. Anatomía, MED98...)..." value="${mapSearch}" oninput="mapSearch=this.value; render();">
+    <input class="search-input" type="search" placeholder="Buscar materia por nombre o clave (ej. MED986314)..." value="${mapSearch}" oninput="mapSearch=this.value; render();">
 
     <div class="filters">
       <button class="chip ${mapFilter==='all'?'active':''}" onclick="mapFilter='all'; render()">Todas (${COURSES.length})</button>
@@ -2197,14 +2162,14 @@ function renderPlannerTab() {
           <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
             <div>
               <div style="font-size:14px;font-weight:800;color:var(--primary);">${d.editGroupId ? 'Editar opción de horario' : 'Nueva opción de horario'}</div>
-              <div style="font-size:11.5px;color:var(--text-muted);">${c.name} (${c.code})</div>
+              <div style="font-size:11.5px;color:var(--text-muted);">${c.name}</div>
             </div>
             <button class="btn btn-outline btn-sm" onclick="closeGroupForm('${cid}')">✕</button>
           </div>
 
-          <input class="input-field" id="dfTeacher_${cid}" value="${d.teacher.replace(/"/g, '&quot;')}" placeholder="Nombre del docente / hospital de rotación">
+          <input class="input-field" id="dfTeacher_${cid}" value="${d.teacher.replace(/"/g, '&quot;')}" placeholder="Nombre del docente / Dr(a).">
 
-          <div style="font-size:12px;font-weight:800;margin-bottom:6px;">Días de sesión / práctica</div>
+          <div style="font-size:12px;font-weight:800;margin-bottom:6px;">Días de clase o práctica</div>
           <div class="days-pill-grid">
             ${DAYS.map((day, idx) => `
               <button type="button" class="day-pill-btn ${d.days.includes(day) ? 'active' : ''}" onclick="toggleDraftDay('${cid}', '${day}')">
@@ -2218,7 +2183,7 @@ function renderPlannerTab() {
               Misma hora todos los días
             </button>
             <button type="button" class="mode-switch-btn ${!d.sameMode ? 'active' : ''}" onclick="setDraftSameMode('${cid}', false)">
-              Hora distinta por día (Teoría/Lab)
+              Hora distinta por día
             </button>
           </div>
 
@@ -2248,14 +2213,14 @@ function renderPlannerTab() {
             </div>
           `}
 
-          <label style="font-size:11.5px;font-weight:700;display:block;margin-bottom:4px;">Aula / Laboratorio / Hospital (opcional)</label>
-          <input class="input-field" id="dfRoom_${cid}" value="${d.room.replace(/"/g, '&quot;')}" placeholder="Ej. Edif. F-102, Lab. Anatomía, HGR 66">
+          <label style="font-size:11.5px;font-weight:700;display:block;margin-bottom:4px;">Aula / Hospital / Lab (opcional)</label>
+          <input class="input-field" id="dfRoom_${cid}" value="${d.room.replace(/"/g, '&quot;')}" placeholder="Ej. ICB Edif. C / Hospital General">
 
           <label style="font-size:11.5px;font-weight:700;display:block;margin-bottom:4px;">Grupo / NRC (opcional)</label>
           <input class="input-field" id="dfGroup_${cid}" value="${d.groupName.replace(/"/g, '&quot;')}" placeholder="Ej. Grupo A">
 
           <label style="font-size:11.5px;font-weight:700;display:block;margin-bottom:4px;">Nota / prioridad (opcional)</label>
-          <input class="input-field" id="dfNote_${cid}" value="${d.note.replace(/"/g, '&quot;')}" placeholder="Ej. Opción 1, incluye práctica clínica">
+          <input class="input-field" id="dfNote_${cid}" value="${d.note.replace(/"/g, '&quot;')}" placeholder="Ej. Opción 1, rotaciones matutinas...">
 
           <div style="display:flex;flex-direction:column;gap:6px;margin-top:4px;">
             <button type="button" class="btn btn-primary" onclick="saveDraftGroup('${cid}')">
@@ -2311,8 +2276,8 @@ function renderPlannerTab() {
           ${planCreds} / ${MAX_SEMESTER_CREDITS} créd.
         </span>
       </div>
-      ${planCreds > MAX_SEMESTER_CREDITS ? `<div class="conflict-box">Excedes el límite oficial de ${MAX_SEMESTER_CREDITS} créditos por semestre.</div>` : ""}
-      <div style="font-size:12px;color:var(--text-muted);">Carga las opciones de cada materia eligiendo los días de teoría, laboratorio o práctica clínica.</div>
+      ${planCreds > MAX_SEMESTER_CREDITS ? `<div class="conflict-box">Excedes el límite máximo oficial de ${MAX_SEMESTER_CREDITS} créditos por semestre.</div>` : ""}
+      <div style="font-size:12px;color:var(--text-muted);">Carga las opciones de cada materia eligiendo los días de teoría/práctica y si llevan la misma hora o distinta por día.</div>
     </div>
 
     <div class="split-layout">
@@ -2409,101 +2374,126 @@ function renderCurrentTab() {
   return `
     <div class="card">
       <div class="section-title">
-        <span>Tareas, Prácticas y Guardias Pendientes (${pendingAll.length})</span>
-        <button class="btn btn-primary btn-sm" onclick="switchTab('tasks')">Ver todas / + Nueva</button>
+        <span>Tareas y Prácticas Pendientes (${pendingAll.length})</span>
+        <button class="btn btn-primary btn-sm" onclick="switchTab('tasks')">Ir a Tareas</button>
       </div>
       ${pendingAll.length ? `
         <div class="quick-task-strip">
-          ${pendingAll.slice(0, 6).map(t => {
+          ${pendingAll.map(t => {
             const c = getCourse(t.courseId);
-            const isUrgent = t.priority === "alta" || (t.due && new Date(t.due).getTime() - Date.now() < 86400000);
+            const isHigh = t.priority === "alta";
             return `
-              <div class="mini-task-card ${isUrgent ? 'urgent' : 'soon'}">
+              <div class="mini-task-card ${isHigh ? 'urgent' : 'soon'}">
                 <div>
-                  <div style="font-size:12.5px;font-weight:800;line-height:1.25;">${t.title}</div>
-                  <div style="font-size:11px;color:var(--primary);font-weight:700;margin-top:2px;">${c ? c.name : 'General'}</div>
+                  <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:6px;">
+                    <strong style="font-size:12.5px;line-height:1.25;">${t.title}</strong>
+                    <input type="checkbox" style="cursor:pointer;flex-shrink:0;" title="Completar tarea" onchange="toggleTask('${t.id}')">
+                  </div>
+                  <div style="font-size:11px;color:var(--primary);font-weight:700;margin-top:3px;">${c ? c.name : 'General'}</div>
                 </div>
-                <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-top:4px;">
-                  <span style="font-size:10.5px;color:var(--text-muted);">${t.due ? formatDateTime(t.due) : 'Sin fecha'}</span>
-                  <button class="btn btn-green btn-sm" style="padding:3px 8px;font-size:11px;" onclick="toggleTask('${t.id}')">Listo</button>
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:4px;margin-top:4px;">
+                  <span class="badge ${isHigh ? 'b-curr' : 'b-plan'}">${(t.priority || 'media').toUpperCase()}</span>
+                  ${t.due ? `<span style="font-size:10.5px;color:var(--text-muted);font-weight:700;">${formatDateTime(t.due)}</span>` : ''}
                 </div>
               </div>
             `;
           }).join("")}
         </div>
-      ` : `<div style="font-size:12.5px;color:var(--text-muted);">No tienes tareas pendientes. Agrega una desde la pestaña <strong>Tareas</strong>.</div>`}
+      ` : `<div style="font-size:12.5px;color:var(--text-muted);">No tienes entregas pendientes. Agrega tareas desde la pestaña Tareas o desde cualquier materia.</div>`}
     </div>
 
     <div class="split-layout">
       <div class="card">
         <div class="section-title">
           <span>Semestre Actual (${state.currentIds.length} materias)</span>
-          <span>${currCreds} / ${MAX_SEMESTER_CREDITS} créd.</span>
+          <span>${currCreds} créditos</span>
         </div>
-        ${state.currentIds.length ? state.currentIds.map(cid => {
-          const c = getCourse(cid);
-          const sched = state.currentSchedule.find(s => s.courseId === cid);
-          return `
-            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:10px 0;border-bottom:1px solid var(--border);">
-              <div style="min-width:0;">
-                <strong style="font-size:13.5px;">${c.name}</strong>
-                <div style="font-size:11.5px;color:var(--text-muted);">
-                  ${c.code} • ${c.credits} cr. ${sched ? `• ${sched.groupName} (${sched.slots.map(s=>s.day.slice(0,3)+' '+s.start).join(', ')})` : ""}
+        ${state.currentIds.length ? `
+          <div style="display:flex;flex-direction:column;gap:9px;">
+            ${state.currentIds.map(cid => {
+              const c = getCourse(cid);
+              const sch = state.currentSchedule.find(s => s.courseId === cid);
+              const cTasks = state.tasks.filter(t => t.courseId === cid && !t.done);
+              return `
+                <div style="padding:11px 13px;background:var(--surface-2);border-radius:14px;border:1px solid var(--border);">
+                  <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;">
+                    <div style="min-width:0;">
+                      <strong style="font-size:13.5px;color:var(--primary);">${c.name}</strong>
+                      <div style="font-size:11.5px;color:var(--text-muted);margin-top:2px;">
+                        ${sch ? `${sch.groupName} ${sch.room ? '• ' + sch.room : ''} • ${sch.slots.map(s=>s.day.slice(0,3)+' '+format12h(s.start)+'-'+format12h(s.end)).join(', ')}` : 'Cursando (sin horario fijo cargado)'}
+                      </div>
+                    </div>
+                    <div class="row-flex" style="flex-shrink:0;">
+                      <button class="btn btn-outline btn-sm" onclick="openCourseDetail('${cid}')">+ Tarea</button>
+                      <button class="btn btn-green btn-sm" onclick="toggleApproved('${cid}')">Aprobar</button>
+                      <button class="btn btn-outline btn-sm" onclick="toggleCurrent('${cid}')">✕</button>
+                    </div>
+                  </div>
+                  ${cTasks.length ? `
+                    <div style="margin-top:8px;padding-top:7px;border-top:1px dashed var(--border);display:flex;flex-direction:column;gap:4px;">
+                      ${cTasks.map(t => `
+                        <div style="display:flex;justify-content:space-between;align-items:center;font-size:11.5px;background:var(--surface-solid);padding:5px 8px;border-radius:8px;">
+                          <label style="display:flex;align-items:center;gap:6px;cursor:pointer;flex:1;min-width:0;">
+                            <input type="checkbox" onchange="toggleTask('${t.id}')">
+                            <span style="font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${t.title}</span>
+                          </label>
+                          ${t.due ? `<span style="color:var(--text-muted);font-size:10.5px;flex-shrink:0;margin-left:6px;">${formatDateTime(t.due)}</span>` : ''}
+                        </div>
+                      `).join("")}
+                    </div>
+                  ` : ""}
                 </div>
-              </div>
-              <div class="row-flex" style="flex-shrink:0;">
-                <button class="btn btn-green btn-sm" onclick="toggleApproved('${cid}')">Aprobar</button>
-                <button class="btn btn-outline btn-sm" onclick="toggleCurrent('${cid}')">Quitar</button>
-              </div>
-            </div>
-          `;
-        }).join("") : `<p style="font-size:13px;color:var(--text-muted);margin:0;">Aún no tienes materias cargadas en el semestre actual. Confirma una opción en el <strong>Planeador</strong> o márcalas desde el detalle de cada materia.</p>`}
+              `;
+            }).join("")}
+          </div>
+        ` : `<p style="font-size:13px;color:var(--text-muted);margin:0;">Aún no tienes materias cargadas en este semestre. Confirma un horario en el <strong>Planeador</strong> o marca una materia como <em>Cursando Actual</em> desde el Mapa.</p>`}
       </div>
 
       <div class="card sticky-col">
-        <div class="section-title">
-          <span>Horario Semanal Confirmado</span>
-          ${allEntries.length ? `<button class="btn btn-blue btn-sm" onclick="downloadICS()">Exportar .ICS</button>` : ""}
+        <div class="section-title"><span>Horario Semanal Definitivo</span></div>
+        <div class="sched-table-wrap">
+          <table class="sched">
+            <thead>
+              <tr>${DAYS.map(d => `<th>${d.slice(0,3)}</th>`).join("")}</tr>
+            </thead>
+            <tbody>
+              <tr>
+                ${DAYS.map(d => {
+                  const dayItems = allEntries
+                    .filter(e => e.slot.day === d)
+                    .sort((a, b) => timeToMin(a.slot.start) - timeToMin(b.slot.start));
+                  return `<td>${dayItems.length ? dayItems.map(it => `
+                    <div class="slot-pill">
+                      <strong>${it.slot.start}-${it.slot.end}</strong><br>
+                      ${it.course.name}<br>
+                      <span style="color:var(--text-muted);">${it.groupName} ${it.room ? '('+it.room+')' : ''}</span>
+                    </div>
+                  `).join("") : `<span style="color:var(--text-muted);font-size:10.5px;">Libre</span>`}</td>`;
+                }).join("")}
+              </tr>
+            </tbody>
+          </table>
         </div>
-        ${allEntries.length ? `
-          <div class="sched-table-wrap">
-            <table class="sched">
-              <thead><tr>${DAYS.map(d => `<th>${d.slice(0,3)}</th>`).join("")}</tr></thead>
-              <tbody>
-                <tr>
-                  ${DAYS.map(d => {
-                    const dayItems = allEntries
-                      .filter(e => e.slot.day === d)
-                      .sort((a, b) => timeToMin(a.slot.start) - timeToMin(b.slot.start));
-                    return `<td>${dayItems.length ? dayItems.map(it => `
-                      <div class="slot-pill">
-                        <strong>${it.slot.start}-${it.slot.end}</strong><br>
-                        ${it.course.name}<br>
-                        <span style="color:var(--text-muted);">${it.groupName}${it.room ? ' • ' + it.room : ''}</span>
-                      </div>
-                    `).join("") : `<span style="color:var(--text-muted);font-size:10.5px;">Libre</span>`}</td>`;
-                  }).join("")}
-                </tr>
-              </tbody>
-            </table>
-          </div>
-        ` : `<p style="font-size:13px;color:var(--text-muted);margin:0;">Aquí aparecerá tu horario definitivo cuando confirmes una opción en el Planeador.</p>`}
       </div>
     </div>
   `;
 }
 
-// --- TASKS & NOTIFICATIONS PAGE ---
+// --- DEDICATED TASKS & NOTIFICATIONS PAGE ---
 function renderTasksTab() {
   const notifStatus = ("Notification" in window) ? Notification.permission : "unsupported";
-  const pendingCount = state.tasks.filter(t => !t.done).length;
-  const doneCount = state.tasks.filter(t => t.done).length;
-  const urgentCount = state.tasks.filter(t => !t.done && t.priority === "alta").length;
+  const leadMin = (state.settings && state.settings.notifyBeforeMin) || 60;
+  const prioBadge = { alta: "b-curr", media: "b-plan", baja: "b-lock" };
 
+  const pendingTasks = state.tasks.filter(t => !t.done);
+  const doneTasks = state.tasks.filter(t => t.done);
+  const urgentTasks = pendingTasks.filter(t => t.priority === "alta");
+
+  const now = Date.now();
   const filteredTasks = state.tasks.filter(t => {
     if (taskFilter === "pending" && t.done) return false;
+    if (taskFilter === "urgent" && (t.done || t.priority !== "alta")) return false;
     if (taskFilter === "done" && !t.done) return false;
-    if (taskFilter === "high" && (t.done || t.priority !== "alta")) return false;
     if (taskCourseFilter !== "all" && (t.courseId || "") !== taskCourseFilter) return false;
     return true;
   }).sort((a, b) => {
@@ -2511,209 +2501,137 @@ function renderTasksTab() {
     return (a.due || "9999").localeCompare(b.due || "9999");
   });
 
-  const prioBadge = { alta: "b-curr", media: "b-plan", baja: "b-lock" };
-  const leadOptions = [
-    { val: 15, label: "15 min antes" },
-    { val: 30, label: "30 min antes" },
-    { val: 60, label: "1 hora antes" },
-    { val: 180, label: "3 horas antes" },
-    { val: 720, label: "12 horas antes" },
-    { val: 1440, label: "1 día antes" }
-  ];
-
   return `
-    <div class="stats-grid">
-      <div class="stat-box">
-        <div class="stat-label">Pendientes</div>
-        <div class="stat-val">${pendingCount}</div>
-        <div class="stat-sub">Trabajos y prácticas activas</div>
-      </div>
-      <div class="stat-box" style="border-color:var(--amber);">
-        <div class="stat-label" style="color:var(--amber);">Prioridad Alta</div>
-        <div class="stat-val" style="color:var(--amber);">${urgentCount}</div>
-        <div class="stat-sub">Entregas urgentes</div>
-      </div>
-      <div class="stat-box">
-        <div class="stat-label">Completadas</div>
-        <div class="stat-val" style="color:var(--green);">${doneCount}</div>
-        <div class="stat-sub">Historial terminado</div>
-      </div>
-      <div class="stat-box">
-        <div class="stat-label">Alertas Push</div>
-        <div class="stat-val" style="font-size:16px;margin-top:6px;">
-          ${notifStatus === "granted" ? "Activas" : (notifStatus === "denied" ? "Bloqueadas" : "Inactivas")}
+    <div class="hero-banner">
+      <div style="min-width:0;flex:1;">
+        <div style="font-size:16px;font-weight:800;">Centro de Tareas y Entregas</div>
+        <div style="font-size:12px;opacity:0.92;margin-top:2px;">
+          ${pendingTasks.length} pendientes • ${urgentTasks.length} urgentes • ${doneTasks.length} completadas
         </div>
-        <div class="stat-sub">Aviso: ${leadOptions.find(o => o.val === (state.settings.notifyBeforeMin || 60))?.label || "1 hora antes"}</div>
-      </div>
-    </div>
-
-    <div class="card" style="background:linear-gradient(135deg, var(--surface), var(--primary-soft));border-color:var(--primary-border);">
-      <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
-        <div style="min-width:0;flex:1;">
-          <div style="font-size:14px;font-weight:800;color:var(--primary);">Centro de Notificaciones de Tareas</div>
-          <div style="font-size:12px;color:var(--text-muted);margin-top:2px;">
-            Recibe avisos automáticos en tu dispositivo antes de que venza cada trabajo, examen o guardia.
-          </div>
-        </div>
-        <div class="row-flex">
-          <select style="width:auto;margin-bottom:0;font-size:12px;padding:7px 10px;" onchange="updateNotifyLead(this.value)">
-            ${leadOptions.map(o => `<option value="${o.val}" ${(state.settings.notifyBeforeMin || 60) === o.val ? "selected" : ""}>Avisar ${o.label}</option>`).join("")}
-          </select>
-          ${notifStatus !== "granted"
-            ? `<button class="btn btn-primary btn-sm" onclick="requestNotificationsPermission()">Activar avisos</button>`
-            : `<button class="btn btn-outline btn-sm" onclick="sendTestTaskNotification()">Probar notificación</button>`
-          }
+        <div style="font-size:11px;opacity:0.86;margin-top:4px;">
+          Notificaciones: <strong>${notifStatus === 'granted' ? 'Activadas' : (notifStatus === 'denied' ? 'Bloqueadas en navegador' : 'Pendientes de activar')}</strong>
         </div>
       </div>
-      ${notifStatus === "denied" ? `<div class="conflict-box" style="margin-top:8px;margin-bottom:0;">Tu navegador bloqueó las notificaciones. Habilítalas en el candado junto a la barra de direcciones para recibir alertas.</div>` : ""}
+      <div class="row-flex">
+        ${notifStatus !== 'granted' ? `
+          <button class="btn btn-sm" style="background:#fff;color:var(--primary);" onclick="requestNotificationsPermission()">
+            Activar avisos
+          </button>
+        ` : `
+          <button class="btn btn-sm" style="background:rgba(255,255,255,0.22);color:#fff;border:1px solid rgba(255,255,255,0.38);box-shadow:none;" onclick="sendTestNotification()">
+            Probar aviso
+          </button>
+        `}
+      </div>
     </div>
 
     <div class="split-layout">
       <div class="card sticky-col">
         <div class="section-title"><span>Nueva Tarea o Trabajo</span></div>
-        <label style="font-size:11.5px;font-weight:700;display:block;margin-bottom:4px;">Materia asociada</label>
+
+        <label style="font-size:11.5px;font-weight:700;display:block;margin-bottom:4px;">Materia</label>
         <select id="pageTaskCourse">
           <option value="">General / Sin materia</option>
           ${state.currentIds.length ? `<optgroup label="Cursando Actual">${state.currentIds.map(id => `<option value="${id}">${getCourse(id)?.name}</option>`).join("")}</optgroup>` : ""}
+          ${state.plannedIds.length ? `<optgroup label="Planeadas">${state.plannedIds.map(id => `<option value="${id}">${getCourse(id)?.name}</option>`).join("")}</optgroup>` : ""}
           <optgroup label="Todas las materias">
             ${COURSES.map(c => `<option value="${c.id}">${c.name}</option>`).join("")}
           </optgroup>
         </select>
 
-        <label style="font-size:11.5px;font-weight:700;display:block;margin-bottom:4px;">Título del trabajo / examen / práctica</label>
-        <input type="text" id="pageTaskTitle" class="input-field" placeholder="Ej. Caso clínico de Cardiología, reporte de lab...">
-
-        <label style="font-size:11.5px;font-weight:700;display:block;margin-bottom:4px;">Notas o detalles (opcional)</label>
-        <input type="text" id="pageTaskNotes" class="input-field" placeholder="Ej. Subir en PDF a plataforma, llevar bata...">
+        <label style="font-size:11.5px;font-weight:700;display:block;margin-bottom:4px;">Título de la entrega / práctica</label>
+        <input type="text" id="pageTaskTitle" class="input-field" placeholder="Ej. Historia clínica, reporte de laboratorio, examen...">
 
         <div style="display:grid;grid-template-columns:1.3fr 1fr;gap:8px;">
           <div>
-            <label style="font-size:11.5px;font-weight:700;display:block;margin-bottom:4px;">Fecha y hora de entrega</label>
+            <label style="font-size:11.5px;font-weight:700;display:block;margin-bottom:4px;">Fecha y hora límite</label>
             <input type="datetime-local" id="pageTaskDue" class="input-field">
           </div>
           <div>
             <label style="font-size:11.5px;font-weight:700;display:block;margin-bottom:4px;">Prioridad</label>
             <select id="pageTaskPrio">
               <option value="media">Media</option>
-              <option value="alta">Alta</option>
+              <option value="alta">Alta (Urgente)</option>
               <option value="baja">Baja</option>
             </select>
           </div>
         </div>
 
-        <label style="display:flex;align-items:center;gap:8px;font-size:12.5px;font-weight:700;margin-bottom:12px;cursor:pointer;">
+        <label style="display:flex;align-items:center;gap:8px;font-size:12.5px;font-weight:700;margin:4px 0 12px;cursor:pointer;">
           <input type="checkbox" id="pageTaskRemind" checked>
-          <span>Notificarme antes de la entrega</span>
+          <span>Enviar notificación antes de la entrega</span>
         </label>
 
-        <button class="btn btn-primary" style="width:100%;" onclick="addPageTask()">+ Guardar tarea y programar aviso</button>
+        <button class="btn btn-primary" style="width:100%;" onclick="addPageTask()">+ Guardar tarea</button>
+
+        <div style="margin-top:14px;padding-top:12px;border-top:1px solid var(--border);">
+          <div style="font-size:12.5px;font-weight:800;color:var(--primary);margin-bottom:6px;">Anticipación de recordatorios</div>
+          <select style="margin-bottom:0;" onchange="setNotifyLeadTime(this.value)">
+            <option value="15" ${leadMin==15?'selected':''}>15 minutos antes</option>
+            <option value="30" ${leadMin==30?'selected':''}>30 minutos antes</option>
+            <option value="60" ${leadMin==60?'selected':''}>1 hora antes</option>
+            <option value="180" ${leadMin==180?'selected':''}>3 horas antes</option>
+            <option value="1440" ${leadMin==1440?'selected':''}>1 día antes (24 h)</option>
+          </select>
+        </div>
       </div>
 
-      <div class="card">
-        <div class="section-title">
-          <span>Mis Tareas (${filteredTasks.length})</span>
-          ${doneCount > 0 ? `<button class="btn btn-outline btn-sm" onclick="state.tasks=state.tasks.filter(t=>!t.done); saveState(); render();">Limpiar completadas (${doneCount})</button>` : ""}
-        </div>
+      <div>
+        <div class="card">
+          <div class="section-title">
+            <span>Mis Entregas (${filteredTasks.length})</span>
+            ${doneTasks.length ? `<button class="btn btn-outline btn-sm" onclick="state.tasks=state.tasks.filter(t=>!t.done); saveState(); render();">Limpiar completadas</button>` : ""}
+          </div>
 
-        <div class="filters">
-          <button class="chip ${taskFilter==='pending'?'active':''}" onclick="taskFilter='pending'; render()">Pendientes (${pendingCount})</button>
-          <button class="chip ${taskFilter==='high'?'active':''}" onclick="taskFilter='high'; render()">Urgentes (${urgentCount})</button>
-          <button class="chip ${taskFilter==='all'?'active':''}" onclick="taskFilter='all'; render()">Todas (${state.tasks.length})</button>
-          <button class="chip ${taskFilter==='done'?'active':''}" onclick="taskFilter='done'; render()">Completadas (${doneCount})</button>
-        </div>
+          <div class="filters">
+            <button class="chip ${taskFilter==='pending'?'active':''}" onclick="taskFilter='pending'; render()">Pendientes (${pendingTasks.length})</button>
+            <button class="chip ${taskFilter==='urgent'?'active':''}" onclick="taskFilter='urgent'; render()">Urgentes (${urgentTasks.length})</button>
+            <button class="chip ${taskFilter==='done'?'active':''}" onclick="taskFilter='done'; render()">Completadas (${doneTasks.length})</button>
+            <button class="chip ${taskFilter==='all'?'active':''}" onclick="taskFilter='all'; render()">Todas (${state.tasks.length})</button>
+          </div>
 
-        <select style="margin-bottom:12px;" onchange="taskCourseFilter=this.value; render()">
-          <option value="all" ${taskCourseFilter==='all'?'selected':''}>Filtrar por materia: Todas</option>
-          <option value="" ${taskCourseFilter===''?'selected':''}>General / Sin materia</option>
-          ${COURSES.filter(c => state.tasks.some(t => t.courseId === c.id)).map(c => `
-            <option value="${c.id}" ${taskCourseFilter===c.id?'selected':''}>${c.name}</option>
-          `).join("")}
-        </select>
+          <select style="margin-bottom:12px;" onchange="taskCourseFilter=this.value; render();">
+            <option value="all" ${taskCourseFilter==='all'?'selected':''}>Filtrar por materia: Todas</option>
+            <option value="" ${taskCourseFilter===''?'selected':''}>General / Sin materia</option>
+            ${COURSES.filter(c => state.tasks.some(t => t.courseId === c.id)).map(c => `
+              <option value="${c.id}" ${taskCourseFilter===c.id?'selected':''}>${c.name}</option>
+            `).join("")}
+          </select>
 
-        ${filteredTasks.length ? filteredTasks.map(t => {
-          const c = getCourse(t.courseId);
-          const isOverdue = !t.done && t.due && new Date(t.due).getTime() < Date.now();
-          return `
-            <div class="task-item ${t.done ? 'done' : ''}" style="${isOverdue ? 'border-color:var(--red);background:var(--red-bg);' : ''}">
-              <div style="display:flex;align-items:flex-start;gap:10px;cursor:pointer;flex:1;min-width:0;" onclick="toggleTask('${t.id}')">
-                <input type="checkbox" ${t.done ? 'checked' : ''} style="margin-top:3px;width:17px;height:17px;">
-                <div style="min-width:0;">
-                  <div style="font-size:13.5px;font-weight:700;word-break:break-word;">${t.title}</div>
-                  <div style="font-size:11.5px;color:var(--primary);font-weight:700;margin-top:1px;">${c ? c.name : 'General'}</div>
-                  ${t.notes ? `<div style="font-size:11.5px;color:var(--text-muted);margin-top:2px;">${t.notes}</div>` : ""}
-                  <div class="badges" style="margin-top:6px;">
-                    <span class="badge ${prioBadge[t.priority || 'media']}">${(t.priority || 'media').toUpperCase()}</span>
-                    ${t.due ? `<span class="badge ${isOverdue ? 'b-curr' : 'b-avail'}">${isOverdue ? 'Vencida: ' : 'Entrega: '}${formatDateTime(t.due)}</span>` : ""}
-                    ${t.remind && t.due && !t.done ? `<span class="badge b-plan">Aviso activo</span>` : ""}
+          ${filteredTasks.length ? filteredTasks.map(t => {
+            const c = getCourse(t.courseId);
+            const dueMs = t.due ? new Date(t.due).getTime() : NaN;
+            const isOverdue = !t.done && !isNaN(dueMs) && dueMs < now;
+            return `
+              <div class="task-item ${t.done ? 'done' : ''}" style="${isOverdue ? 'border-color:var(--red);background:var(--red-bg);' : ''}">
+                <div style="display:flex;align-items:flex-start;gap:10px;cursor:pointer;flex:1;min-width:0;" onclick="toggleTask('${t.id}')">
+                  <input type="checkbox" ${t.done ? 'checked' : ''} style="margin-top:3px;width:17px;height:17px;">
+                  <div style="min-width:0;">
+                    <div style="font-size:13.5px;font-weight:700;word-break:break-word;">${t.title}</div>
+                    <div style="font-size:11.5px;color:var(--text-muted);margin-top:2px;">${c ? c.name : 'General'}</div>
+                    <div class="badges" style="margin-top:5px;">
+                      <span class="badge ${prioBadge[t.priority || 'media']}">${(t.priority || 'media').toUpperCase()}</span>
+                      ${t.due ? `<span class="badge ${isOverdue ? 'b-curr' : 'b-avail'}">${isOverdue ? 'Vencida • ' : ''}${formatDateTime(t.due)}</span>` : ""}
+                      ${t.remind && !t.done ? `<span class="badge b-plan">Aviso activo</span>` : ""}
+                    </div>
                   </div>
                 </div>
+                <button class="btn btn-outline btn-sm" onclick="deleteTask('${t.id}')">✕</button>
               </div>
-              <button class="btn btn-outline btn-sm" title="Eliminar" onclick="deleteTask('${t.id}')">✕</button>
-            </div>
-          `;
-        }).join("") : `<div style="font-size:13px;color:var(--text-muted);padding:12px 0;">No hay tareas en esta vista. Agrega una desde el formulario.</div>`}
+            `;
+          }).join("") : `<div style="font-size:13px;color:var(--text-muted);padding:8px 0;">No hay tareas en esta vista.</div>`}
+        </div>
       </div>
     </div>
   `;
 }
 
-function addPageTask() {
-  const title = document.getElementById("pageTaskTitle").value.trim();
-  const courseId = document.getElementById("pageTaskCourse").value;
-  const notes = document.getElementById("pageTaskNotes").value.trim();
-  const due = document.getElementById("pageTaskDue").value;
-  const priority = document.getElementById("pageTaskPrio").value;
-  const remind = document.getElementById("pageTaskRemind").checked;
-
-  if (!title) {
-    showToast("Escribe el título de la tarea");
-    return;
-  }
-
-  state.tasks.unshift({
-    id: "t-" + Date.now(),
-    courseId,
-    title,
-    notes,
-    due,
-    priority,
-    remind,
-    notified: false,
-    done: false
-  });
-  saveState();
-  showToast("Tarea agregada");
-
-  if (remind && due && "Notification" in window && Notification.permission === "default") {
-    Notification.requestPermission().then(() => render());
-  } else {
-    render();
-  }
-}
-
-function updateNotifyLead(mins) {
-  state.settings.notifyBeforeMin = parseInt(mins, 10) || 60;
-  saveState();
-  showToast("Tiempo de aviso actualizado");
-  render();
-}
-
-function sendTestTaskNotification() {
-  const pending = state.tasks.filter(t => !t.done);
-  const body = pending.length
-    ? `Tienes ${pending.length} tarea(s) pendiente(s). Próxima: ${pending[0].title}`
-    : "Las notificaciones de tareas y prácticas están funcionando correctamente.";
-  showToast("Notificación de prueba enviada");
-  if ("Notification" in window && Notification.permission === "granted") {
-    new Notification("Médico Cirujano UACJ — Recordatorio", { body });
-  }
-}
-
 // --- PROGRESS & PROJECTION ---
 function renderProgressTab() {
-  const obligatoryCourses = COURSES.filter(c => c.type === "Obligatoria");
-  const appObligCount = obligatoryCourses.filter(c => state.approvedIds.includes(c.id)).length;
-  const missingOblig = obligatoryCourses.filter(c => !state.approvedIds.includes(c.id));
+  const appCount = state.approvedIds.length;
+  const totalCount = COURSES.length;
+  const missingCourses = COURSES.filter(c => !state.approvedIds.includes(c.id));
+  const missingCount = missingCourses.length;
 
   const appCreds = getApprovedCredits();
   const currCreds = getCurrentCredits();
@@ -2732,17 +2650,17 @@ function renderProgressTab() {
   return `
     <div class="stats-grid">
       <div class="stat-box">
-        <div class="stat-label">Obligatorias Aprobadas</div>
-        <div class="stat-val">${appObligCount} / ${obligatoryCourses.length}</div>
-        <div class="stat-sub">${obligAppCreds} de ${OBLIGATORY_CREDITS_PLAN} créd.</div>
+        <div class="stat-label">Materias Aprobadas</div>
+        <div class="stat-val">${appCount} / ${totalCount}</div>
+        <div class="stat-sub">${appCreds} de ${TOTAL_CREDITS_PLAN} créd.</div>
       </div>
       <div class="stat-box">
-        <div class="stat-label">Créditos Restantes</div>
-        <div class="stat-val">${Math.max(0, TOTAL_CREDITS_PLAN - appCreds)}</div>
-        <div class="stat-sub">${missingOblig.length} obligatorias pendientes</div>
+        <div class="stat-label">Materias Faltantes</div>
+        <div class="stat-val">${missingCount}</div>
+        <div class="stat-sub">${Math.max(0, TOTAL_CREDITS_PLAN - appCreds)} créd. restantes</div>
       </div>
       <div class="stat-box">
-        <div class="stat-label">Avance Total</div>
+        <div class="stat-label">Avance Actual</div>
         <div class="stat-val">${pctNow}%</div>
         <div class="stat-sub">Cursando hoy: ${state.currentIds.length} mat. (${currCreds} cr.)</div>
       </div>
@@ -2755,14 +2673,14 @@ function renderProgressTab() {
 
     <div class="card">
       <div class="section-title"><span>Progreso Visual por Nivel</span></div>
-      ${["Principiante", "Intermedio", "Avanzado"].map(lvl => {
+      ${["Principiante", "Intermedio", "Avanzado", "Optativas"].map(lvl => {
         const lvlList = COURSES.filter(c => c.level === lvl);
         const lvlApp = lvlList.filter(c => state.approvedIds.includes(c.id)).length;
         const lvlPct = Math.round((lvlApp / lvlList.length) * 100);
         return `
           <div style="margin-bottom:10px;">
             <div style="display:flex;justify-content:space-between;font-size:12.5px;font-weight:700;margin-bottom:4px;">
-              <span>Nivel ${lvl}</span>
+              <span>${lvl === "Optativas" ? "Catálogo de Optativas" : "Nivel " + lvl}</span>
               <span style="color:var(--primary);">${lvlApp} / ${lvlList.length} materias (${lvlPct}%)</span>
             </div>
             <div class="progress-wrap"><div class="progress-bar" style="width:${lvlPct}%"></div></div>
@@ -2784,20 +2702,20 @@ function renderProgressTab() {
       <div class="progress-wrap"><div class="progress-bar" style="width:${Math.min(100, (optAppCreds/OPTATIVE_CREDITS_PLAN)*100)}%"></div></div>
 
       <div style="font-size:12.5px;color:var(--text-muted);margin-top:8px;">
-        Con tus <strong>${state.currentIds.length}</strong> materias actuales (${currCreds} créd.) y las <strong>${state.plannedIds.length}</strong> materias planeadas (${planCreds} créd.), llegarías a <strong>${projectedCredsNextSem} créditos</strong> (${pctNextSem}%).
+        Con tus <strong>${state.currentIds.length}</strong> materias actuales (${currCreds} créd.) y las <strong>${state.plannedIds.length}</strong> materias planeadas (${planCreds} créd.), llegarías a <strong>${appCount + state.currentIds.length + state.plannedIds.length} materias aprobadas</strong> (${pctNextSem}%).
       </div>
     </div>
 
     <div class="card">
-      <div class="section-title"><span>Materias Obligatorias Faltantes (${missingOblig.length})</span></div>
+      <div class="section-title"><span>Materias que te Faltan (${missingCount})</span></div>
       <div class="courses-grid">
-        ${missingOblig.map(renderCourseCard).join("")}
+        ${missingCourses.map(renderCourseCard).join("")}
       </div>
     </div>
   `;
 }
 
-// --- DRAWER: TASKS & SETTINGS ---
+// --- DRAWER: SETTINGS ---
 function openDrawer(section) {
   if (section) drawerSection = section;
   document.getElementById("drawerBackdrop").classList.add("open");
@@ -2827,13 +2745,42 @@ function updateTaskBadges() {
   const pending = state.tasks.filter(t => !t.done).length;
   const b1 = document.getElementById("drawerPendingBadge");
   const b2 = document.getElementById("drawerMenuTaskCount");
-  const b3 = document.getElementById("dnavTaskCount");
-  const b4 = document.getElementById("navTaskCount");
+  const b3 = document.getElementById("navTaskCount");
+  const b4 = document.getElementById("dnavTaskCount");
   [b1, b2, b3, b4].forEach(el => {
     if (!el) return;
     el.textContent = pending;
-    el.style.display = pending > 0 ? "inline-flex" : "none";
+    if (el !== b2) {
+      el.style.display = pending > 0 ? "inline-flex" : "none";
+    }
   });
+}
+
+function addPageTask() {
+  const title = document.getElementById("pageTaskTitle").value.trim();
+  const courseId = document.getElementById("pageTaskCourse").value;
+  const due = document.getElementById("pageTaskDue").value;
+  const priority = document.getElementById("pageTaskPrio").value;
+  const remind = document.getElementById("pageTaskRemind").checked;
+
+  if (!title) {
+    showToast("Escribe el título de la tarea o trabajo");
+    return;
+  }
+  state.tasks.unshift({
+    id: "t-" + Date.now(),
+    courseId,
+    title,
+    due,
+    priority,
+    remind,
+    notified: false,
+    done: false
+  });
+  saveState();
+  showToast("Tarea agregada");
+  render();
+  checkDueTaskNotifications();
 }
 
 function addQuickTaskForCourse(courseId) {
@@ -2855,22 +2802,41 @@ function addQuickTaskForCourse(courseId) {
   });
   saveState();
   showToast("Tarea guardada en la materia");
+  openCourseDetail(courseId);
   render();
+  checkDueTaskNotifications();
 }
 
 function toggleTask(id) {
   const t = state.tasks.find(x => x.id === id);
   if (t) t.done = !t.done;
   saveState();
-  renderDrawerContent();
   render();
 }
 
 function deleteTask(id) {
   state.tasks = state.tasks.filter(x => x.id !== id);
   saveState();
-  renderDrawerContent();
   render();
+}
+
+function setNotifyLeadTime(mins) {
+  state.settings.notifyBeforeMin = parseInt(mins, 10) || 60;
+  saveState();
+  showToast(`Aviso configurado ${mins} min antes`);
+}
+
+function sendTestNotification() {
+  const pending = state.tasks.filter(t => !t.done);
+  const bodyText = pending.length
+    ? `Tienes ${pending.length} tarea(s) pendiente(s). Próxima: ${pending[0].title}`
+    : "Las notificaciones de tareas de Medicina UACJ están funcionando.";
+  if ("Notification" in window && Notification.permission === "granted") {
+    new Notification("Médico Cirujano UACJ — Recordatorio", { body: bodyText });
+    showToast("Notificación de prueba enviada");
+  } else {
+    showToast("Activa primero los permisos de notificación");
+  }
 }
 
 function requestNotificationsPermission() {
@@ -2880,13 +2846,13 @@ function requestNotificationsPermission() {
   }
   Notification.requestPermission().then(perm => {
     if (perm === "granted") {
-      showToast("Avisos de tareas activados");
+      showToast("Notificaciones activadas");
       new Notification("Médico Cirujano UACJ", { body: "Te avisaremos antes de tus entregas y prácticas pendientes." });
     } else {
       showToast("Permiso de notificaciones denegado");
     }
     renderDrawerContent();
-    render();
+    if (currentTab === "tasks") render();
   });
 }
 
@@ -2901,11 +2867,9 @@ function checkDueTaskNotifications() {
         t.notified = true;
         changed = true;
         const cName = getCourse(t.courseId)?.name || "General";
-        const isLate = dueMs < now;
-        const prefix = isLate ? "Entrega vencida" : "Entrega próxima";
-        showToast(`${prefix}: ${t.title} (${cName})`);
+        showToast(`Entrega próxima: ${t.title} (${cName})`);
         if ("Notification" in window && Notification.permission === "granted") {
-          new Notification(`${prefix}: ${t.title}`, { body: `Materia: ${cName} • ${formatDateTime(t.due)}` });
+          new Notification(`Entrega pendiente: ${t.title}`, { body: `Materia: ${cName} • ${formatDateTime(t.due)}` });
         }
       }
     }
@@ -2913,7 +2877,7 @@ function checkDueTaskNotifications() {
   if (changed) saveState();
 }
 
-setInterval(checkDueTaskNotifications, 20000);
+setInterval(checkDueTaskNotifications, 30000);
 
 function setThemeOption(theme) {
   state.settings.theme = theme;
@@ -2930,58 +2894,56 @@ function toggleDarkMode(val) {
 }
 
 function renderDrawerContent() {
-  document.getElementById("dmenu-tasks")?.classList.toggle("active", currentTab === "tasks");
-  document.getElementById("dmenu-settings")?.classList.toggle("active", true);
-
+  document.getElementById("dmenu-settings")?.classList.toggle("active", drawerSection === "settings");
   const body = document.getElementById("drawerDynamicBody");
   if (!body) return;
 
   const s = state.settings;
   const notifStatus = ("Notification" in window) ? Notification.permission : "unsupported";
   body.innerHTML = `
-      <div style="font-size:14px;font-weight:800;color:var(--primary);margin-bottom:10px;">Apariencia y Tema</div>
+    <div style="font-size:14px;font-weight:800;color:var(--primary);margin-bottom:10px;">Apariencia y Tema</div>
 
-      <div style="display:flex;justify-content:space-between;align-items:center;padding:10px 12px;background:var(--surface-2);border-radius:12px;margin-bottom:12px;">
-        <div>
-          <div style="font-size:13px;font-weight:700;">Modo Oscuro</div>
-          <div style="font-size:11px;color:var(--text-muted);">Ideal para guardias y estudio nocturno</div>
-        </div>
-        <input type="checkbox" ${s.darkMode ? 'checked' : ''} onchange="toggleDarkMode(this.checked)" style="width:19px;height:19px;cursor:pointer;">
+    <div style="display:flex;justify-content:space-between;align-items:center;padding:10px 12px;background:var(--surface-2);border-radius:12px;margin-bottom:12px;">
+      <div>
+        <div style="font-size:13px;font-weight:700;">Modo Oscuro</div>
+        <div style="font-size:11px;color:var(--text-muted);">Fondo nocturno descansado</div>
       </div>
+      <input type="checkbox" ${s.darkMode ? 'checked' : ''} onchange="toggleDarkMode(this.checked)" style="width:19px;height:19px;cursor:pointer;">
+    </div>
 
-      <div style="font-size:12.5px;font-weight:800;margin-bottom:6px;">Colores y Degradados</div>
-      <div class="swatch-grid">
-        <button class="swatch-btn ${s.theme==='default'?'active':''}" onclick="setThemeOption('default')">
-          <span class="swatch-dot" style="background:linear-gradient(135deg,#0f766e,#0284c7);"></span> Clínico ICB
-        </button>
-        <button class="swatch-btn ${s.theme==='ocean'?'active':''}" onclick="setThemeOption('ocean')">
-          <span class="swatch-dot" style="background:linear-gradient(135deg,#1d4ed8,#0284c7);"></span> Azul UACJ
-        </button>
-        <button class="swatch-btn ${s.theme==='gold'?'active':''}" onclick="setThemeOption('gold')">
-          <span class="swatch-dot" style="background:linear-gradient(135deg,#d97706,#f59e0b);"></span> Ámbar Dorado
-        </button>
-        <button class="swatch-btn ${s.theme==='rose'?'active':''}" onclick="setThemeOption('rose')">
-          <span class="swatch-dot" style="background:linear-gradient(135deg,#be123c,#e11d48);"></span> Carmesí
-        </button>
-        <button class="swatch-btn ${s.theme==='purple'?'active':''}" onclick="setThemeOption('purple')">
-          <span class="swatch-dot" style="background:linear-gradient(135deg,#6b21a8,#be185d);"></span> Púrpura
-        </button>
-        <button class="swatch-btn ${s.theme==='pink'?'active':''}" onclick="setThemeOption('pink')">
-          <span class="swatch-dot" style="background:linear-gradient(135deg,#db2777,#f472b6);"></span> Rosa
-        </button>
-        <button class="swatch-btn ${s.theme==='orange'?'active':''}" onclick="setThemeOption('orange')">
-          <span class="swatch-dot" style="background:linear-gradient(135deg,#ea580c,#f97316);"></span> Naranja
-        </button>
-      </div>
+    <div style="font-size:12.5px;font-weight:800;margin-bottom:6px;">Colores y Degradados</div>
+    <div class="swatch-grid">
+      <button class="swatch-btn ${s.theme==='default'?'active':''}" onclick="setThemeOption('default')">
+        <span class="swatch-dot" style="background:linear-gradient(135deg,#0f766e,#0284c7);"></span> Medicina Teal
+      </button>
+      <button class="swatch-btn ${s.theme==='ocean'?'active':''}" onclick="setThemeOption('ocean')">
+        <span class="swatch-dot" style="background:linear-gradient(135deg,#1d4ed8,#0284c7);"></span> Azul Clínico
+      </button>
+      <button class="swatch-btn ${s.theme==='purple'?'active':''}" onclick="setThemeOption('purple')">
+        <span class="swatch-dot" style="background:linear-gradient(135deg,#6b21a8,#be185d);"></span> Morado UACJ
+      </button>
+      <button class="swatch-btn ${s.theme==='rose'?'active':''}" onclick="setThemeOption('rose')">
+        <span class="swatch-dot" style="background:linear-gradient(135deg,#be123c,#fb7185);"></span> Carmesí
+      </button>
+      <button class="swatch-btn ${s.theme==='pink'?'active':''}" onclick="setThemeOption('pink')">
+        <span class="swatch-dot" style="background:linear-gradient(135deg,#db2777,#f472b6);"></span> Rosa Vibrante
+      </button>
+      <button class="swatch-btn ${s.theme==='orange'?'active':''}" onclick="setThemeOption('orange')">
+        <span class="swatch-dot" style="background:linear-gradient(135deg,#ea580c,#fb923c);"></span> Naranja
+      </button>
+      <button class="swatch-btn ${s.theme==='gold'?'active':''}" onclick="setThemeOption('gold')">
+        <span class="swatch-dot" style="background:linear-gradient(135deg,#d97706,#fbbf24);"></span> Ámbar Dorado
+      </button>
+    </div>
 
-      <div style="font-size:14px;font-weight:800;color:var(--primary);margin:16px 0 8px;">Notificaciones de Tareas</div>
-      <div style="padding:11px 12px;background:var(--surface-2);border-radius:12px;">
-        <div style="font-size:12px;color:var(--text-muted);margin-bottom:8px;">
-          Estado de avisos: <strong>${notifStatus === 'granted' ? 'Activados' : (notifStatus === 'denied' ? 'Bloqueados en navegador' : 'Pendiente')}</strong>
-        </div>
-        <button class="btn btn-primary btn-sm" onclick="requestNotificationsPermission()">Activar notificaciones del navegador</button>
+    <div style="font-size:14px;font-weight:800;color:var(--primary);margin:16px 0 8px;">Notificaciones de Tareas</div>
+    <div style="padding:11px 12px;background:var(--surface-2);border-radius:12px;">
+      <div style="font-size:12px;color:var(--text-muted);margin-bottom:8px;">
+        Estado de avisos: <strong>${notifStatus === 'granted' ? 'Activados' : (notifStatus === 'denied' ? 'Bloqueados en navegador' : 'Pendiente')}</strong>
       </div>
-    `;
+      <button class="btn btn-primary btn-sm" onclick="requestNotificationsPermission()">Activar notificaciones</button>
+    </div>
+  `;
 }
 
 // --- BACKUP & CROSS-DEVICE SYNC ---
@@ -2998,6 +2960,40 @@ function copyTransferCode() {
     document.body.removeChild(tmp);
   }
   showToast("Código de respaldo copiado");
+}
+
+function copyCloudSyncKey() {
+  const key = window._activeSyncRoomId || "";
+  if (!key) {
+    showToast("Conectando sincronización en la nube...");
+    return;
+  }
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(key).catch(() => {});
+  } else {
+    const tmp = document.createElement("textarea");
+    tmp.value = key;
+    document.body.appendChild(tmp);
+    tmp.select();
+    document.execCommand("copy");
+    document.body.removeChild(tmp);
+  }
+  showToast("Clave de sincronización copiada");
+}
+
+function applyCloudSyncKey() {
+  const input = document.getElementById("cloudSyncKeyInput");
+  if (!input) return;
+  const newKey = input.value.trim();
+  if (!newKey) {
+    showToast("Pega una clave válida primero");
+    return;
+  }
+  if (typeof window._switchCloudSyncRoom === "function") {
+    window._switchCloudSyncRoom(newKey);
+    closeModal("backupModal");
+    showToast("Dispositivo vinculado a la nube");
+  }
 }
 
 function importTransferCode() {
@@ -3060,7 +3056,7 @@ function downloadStandaloneHTML() {
 
 function downloadICS() {
   const dayMap = { "Lunes": "MO", "Martes": "TU", "Miércoles": "WE", "Jueves": "TH", "Viernes": "FR", "Sábado": "SA" };
-  let lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Planificador Medico Cirujano UACJ//ES"];
+  let lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Planificador Medicina UACJ//ES"];
   state.currentSchedule.forEach(item => {
     const c = getCourse(item.courseId);
     (item.slots || []).forEach((sl, idx) => {
@@ -3083,44 +3079,63 @@ function downloadICS() {
   const blob = new Blob([lines.join("\r\n")], { type: "text/calendar;charset=utf-8" });
   const a = document.createElement("a");
   a.href = URL.createObjectURL(blob);
-  a.download = "horario-uacj-medico-cirujano.ics";
+  a.download = "horario-uacj-medicina.ics";
   a.click();
   showToast("Calendario .ics descargado");
 }
 
 function openBackupModal() {
+  const syncKey = window._activeSyncRoomId || "Conectando...";
+  const cloudStatusText = window._cloudSyncReady
+    ? "Sincronización en tiempo real activa"
+    : "Preparando enlace en la nube...";
+
   document.getElementById("backupModalBody").innerHTML = `
     <div style="display:flex;justify-content:space-between;align-items:center;">
-      <h2 style="margin:0;font-size:17px;color:var(--primary);">Respaldo y Sincronización</h2>
+      <h2 style="margin:0;font-size:17px;color:var(--primary);">Sincronización y Respaldo</h2>
       <button class="btn btn-outline btn-sm" onclick="closeModal('backupModal')">✕</button>
     </div>
     <p style="font-size:12.5px;color:var(--text-muted);margin:8px 0 12px;">
-      Tus cambios se guardan automáticamente en este dispositivo. Usa estas opciones para pasar tu progreso a otro equipo o calendario:
+      Tus materias, horarios y tareas se sincronizan automáticamente en la nube. Vincula tu tablet o computadora con tu clave personal:
     </p>
 
-    <div class="card" style="background:var(--surface-2);box-shadow:none;">
-      <strong style="font-size:13px;">1. Descargar App HTML con tus datos</strong>
-      <p style="font-size:12px;color:var(--text-muted);margin:4px 0 8px;">Descarga este archivo y ábrelo en otro dispositivo con todo tu progreso ya cargado.</p>
-      <button class="btn btn-primary btn-sm" onclick="downloadStandaloneHTML()">Descargar App con mis datos (.html)</button>
+    <div class="card" style="background:linear-gradient(135deg, var(--surface), var(--primary-soft));border-color:var(--primary-border);box-shadow:none;">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:4px;">
+        <strong style="font-size:13.5px;color:var(--primary);">Sincronización entre dispositivos</strong>
+        <span class="badge b-app">${cloudStatusText}</span>
+      </div>
+      <p style="font-size:12px;color:var(--text-muted);margin:4px 0 8px;">
+        Copia esta clave y pégala en tu <strong>tablet</strong> (dentro de Respaldo) para que ambos dispositivos compartan tus datos en tiempo real:
+      </p>
+      <div class="row-flex" style="margin-bottom:8px;">
+        <input type="text" readonly value="${syncKey}" class="input-field" style="flex:1;margin-bottom:0;font-family:monospace;font-size:12px;font-weight:700;">
+        <button class="btn btn-primary btn-sm" onclick="copyCloudSyncKey()">Copiar clave</button>
+      </div>
+      <div style="font-size:11.5px;font-weight:700;margin-bottom:4px;">¿Ya tienes una clave de otro dispositivo? Pégala aquí:</div>
+      <div class="row-flex">
+        <input type="text" id="cloudSyncKeyInput" class="input-field" style="flex:1;margin-bottom:0;font-family:monospace;font-size:12px;" placeholder="Pega la clave de tu otro dispositivo...">
+        <button class="btn btn-green btn-sm" onclick="applyCloudSyncKey()">Vincular</button>
+      </div>
     </div>
 
     <div class="card" style="background:var(--surface-2);box-shadow:none;">
-      <strong style="font-size:13px;">2. Exportar Horario a Calendario</strong>
+      <strong style="font-size:13px;">Exportar Horario a Calendario</strong>
       <p style="font-size:12px;color:var(--text-muted);margin:4px 0 8px;">Importa tus clases y prácticas actuales en Google Calendar o Apple Calendar.</p>
       <button class="btn btn-blue btn-sm" onclick="downloadICS()">Descargar Horario (.ics)</button>
     </div>
 
     <div class="card" style="background:var(--surface-2);box-shadow:none;">
-      <strong style="font-size:13px;">3. Archivo JSON o Código Rápido</strong>
+      <strong style="font-size:13px;">Copia de seguridad manual (.JSON / HTML)</strong>
       <div class="row-flex" style="margin:8px 0;">
         <button class="btn btn-outline btn-sm" onclick="downloadJSONBackup()">Exportar .JSON</button>
         <label class="btn btn-outline btn-sm" style="cursor:pointer;">
           Importar .JSON <input type="file" accept=".json" style="display:none;" onchange="importJSONFile(this)">
         </label>
+        <button class="btn btn-outline btn-sm" onclick="downloadStandaloneHTML()">Descargar .HTML</button>
         <button class="btn btn-outline btn-sm" onclick="copyTransferCode()">Copiar Código</button>
       </div>
-      <textarea id="importCodeBox" rows="2" class="input-field" style="font-size:11px;margin-bottom:6px;" placeholder="Pega aquí un código de respaldo de otro dispositivo..."></textarea>
-      <button class="btn btn-green btn-sm" onclick="importTransferCode()">Restaurar desde código</button>
+      <textarea id="importCodeBox" rows="2" class="input-field" style="font-size:11px;margin-bottom:6px;" placeholder="Pega aquí un código de respaldo manual..."></textarea>
+      <button class="btn btn-outline btn-sm" onclick="importTransferCode()">Restaurar desde código</button>
     </div>
   `;
   openModal("backupModal");
@@ -3153,12 +3168,11 @@ function triggerInstallApp() {
         <button class="btn btn-outline btn-sm" onclick="closeModal('detailModal')">✕</button>
       </div>
       <p style="font-size:13px;color:var(--text-muted);margin:10px 0;">
-        Para que tu celular la instale como aplicación independiente y conserve siempre tus datos en local:
+        Para instalarla como aplicación en tu celular o tablet:
       </p>
       <div class="card" style="background:var(--surface-2);box-shadow:none;font-size:12.5px;line-height:1.5;">
-        <strong>1. Ábrela desde un enlace HTTPS:</strong> si abriste el archivo local desde Descargas, súbelo gratis a <em>Netlify Drop</em> o <em>GitHub Pages</em>.<br><br>
-        <strong>2. En Android (Chrome):</strong> toca el menú <strong>⋮</strong> arriba a la derecha y selecciona <strong>"Instalar aplicación"</strong>.<br><br>
-        <strong>3. En iPhone / iPad (Safari):</strong> toca <strong>Compartir</strong> y elige <strong>"Agregar a inicio"</strong>.
+        <strong>1. En Android (Chrome):</strong> toca el menú <strong>⋮</strong> arriba a la derecha y selecciona <strong>"Instalar aplicación"</strong>.<br><br>
+        <strong>2. En iPhone / iPad (Safari):</strong> toca <strong>Compartir</strong> y elige <strong>"Agregar a inicio"</strong>.
       </div>
     `;
     openModal("detailModal");
@@ -3183,22 +3197,22 @@ function triggerInstallApp() {
       ctx.save();
       const s = size / 120;
       ctx.scale(s, s);
-      ctx.globalAlpha = 0.22;
-      ctx.fillStyle = grad;
-      ctx.beginPath(); ctx.roundRect(46, 14, 28, 92, 7); ctx.fill();
-      ctx.beginPath(); ctx.roundRect(14, 46, 92, 28, 7); ctx.fill();
+      ctx.fillStyle = "rgba(15, 118, 110, 0.2)";
+      ctx.beginPath();
+      ctx.roundRect(46, 14, 28, 92, 7);
+      ctx.roundRect(14, 46, 92, 28, 7);
+      ctx.fill();
 
-      ctx.globalAlpha = 1;
-      ctx.beginPath(); ctx.roundRect(55, 12, 10, 96, 5); ctx.fill();
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.roundRect(55, 12, 10, 96, 5);
+      ctx.fill();
+
       ctx.strokeStyle = grad;
       ctx.lineWidth = 7.5;
       ctx.lineCap = "round";
-      ctx.beginPath();
-      ctx.moveTo(60, 28);
-      ctx.bezierCurveTo(42, 30, 38, 44, 58, 48);
-      ctx.bezierCurveTo(78, 52, 78, 68, 58, 72);
-      ctx.bezierCurveTo(42, 75, 45, 88, 60, 92);
-      ctx.stroke();
+      const snake = new Path2D("M60 28 C42 30 38 44 58 48 C78 52 78 68 58 72 C42 75 45 88 60 92");
+      ctx.stroke(snake);
       ctx.restore();
       return c.toDataURL("image/png");
     }
@@ -3220,7 +3234,7 @@ function triggerInstallApp() {
     const manifest = {
       name: "Médico Cirujano UACJ (ICB) — Planificador",
       short_name: "Medicina UACJ",
-      description: "Mapa curricular Plan 2014, planeador de horarios, tareas y avance de Médico Cirujano UACJ.",
+      description: "Mapa curricular, planeador de horarios, tareas y avance de Médico Cirujano UACJ.",
       start_url: "./",
       display: "standalone",
       background_color: "#f3f8f8",
@@ -3234,12 +3248,6 @@ function triggerInstallApp() {
     mLink.rel = "manifest";
     mLink.href = "data:application/manifest+json;charset=utf-8," + encodeURIComponent(JSON.stringify(manifest));
     document.head.appendChild(mLink);
-
-    if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost" || location.hostname === "127.0.0.1")) {
-      const swCode = "const C='med-uacj-v1';self.addEventListener('install',e=>self.skipWaiting());self.addEventListener('activate',e=>e.waitUntil(self.clients.claim()));self.addEventListener('fetch',e=>{if(e.request.method!=='GET')return;e.respondWith(caches.match(e.request).then(r=>r||fetch(e.request).then(resp=>{const cl=resp.clone();caches.open(C).then(c=>c.put(e.request,cl)).catch(()=>{});return resp;}).catch(()=>r)));});";
-      const swUrl = URL.createObjectURL(new Blob([swCode], { type: "application/javascript" }));
-      navigator.serviceWorker.register(swUrl).catch(() => {});
-    }
   } catch (e) {}
 })();
 
@@ -3247,6 +3255,114 @@ applyAppearance();
 updateTaskBadges();
 render();
 setTimeout(checkDueTaskNotifications, 1500);
+</script>
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+import { getFirestore, doc, setDoc, getDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+(async function initCloudSync() {
+  try {
+    if (typeof __firebase_config === "undefined" || !__firebase_config) return;
+    const firebaseConfig = JSON.parse(__firebase_config);
+    const appId = typeof __app_id !== "undefined" ? __app_id : "default-app-id";
+    const app = initializeApp(firebaseConfig);
+    const auth = getAuth(app);
+    const db = getFirestore(app);
+
+    if (typeof __initial_auth_token !== "undefined" && __initial_auth_token) {
+      await signInWithCustomToken(auth, __initial_auth_token);
+    } else {
+      await signInAnonymously(auth);
+    }
+
+    const user = auth.currentUser;
+    if (!user) return;
+
+    const urlParams = new URLSearchParams(window.location.search);
+    let roomId = urlParams.get("sync") || user.uid;
+    let unsubscribeRoom = null;
+    let isApplyingRemote = false;
+
+    window._activeSyncRoomId = roomId;
+    window._cloudSyncReady = true;
+
+    const badgeText = document.getElementById("saveText");
+    if (badgeText) badgeText.textContent = "Nube";
+
+    function getSyncDocRef(targetRoomId) {
+      return doc(db, "artifacts", appId, "public", "data", "uacj_medicina_sync", targetRoomId);
+    }
+
+    window._pushCloudState = async function () {
+      if (!user || isApplyingRemote) return;
+      try {
+        await setDoc(getSyncDocRef(roomId), {
+          payload: JSON.stringify(state),
+          updatedAt: state.updatedAt || new Date().toISOString()
+        });
+      } catch (e) {}
+    };
+
+    function subscribeToRoom(targetRoomId, pullFirst = false) {
+      if (unsubscribeRoom) unsubscribeRoom();
+      roomId = targetRoomId;
+      window._activeSyncRoomId = roomId;
+      const ref = getSyncDocRef(roomId);
+
+      if (pullFirst) {
+        getDoc(ref).then((snap) => {
+          if (snap.exists() && snap.data().payload) {
+            const remote = JSON.parse(snap.data().payload);
+            isApplyingRemote = true;
+            state = { ...defaultState(), ...remote, settings: { ...defaultState().settings, ...(remote.settings || {}) } };
+            applyAppearance();
+            updateTaskBadges();
+            render();
+            isApplyingRemote = false;
+          }
+        }).catch(() => {});
+      }
+
+      unsubscribeRoom = onSnapshot(ref, (snap) => {
+        if (!snap.exists()) {
+          window._pushCloudState();
+          return;
+        }
+        const data = snap.data();
+        if (!data || !data.payload) return;
+        if (data.updatedAt && data.updatedAt === state.updatedAt) return;
+
+        try {
+          const remote = JSON.parse(data.payload);
+          if (remote && Array.isArray(remote.approvedIds)) {
+            isApplyingRemote = true;
+            state = { ...defaultState(), ...remote, settings: { ...defaultState().settings, ...(remote.settings || {}) } };
+            applyAppearance();
+            updateTaskBadges();
+            render();
+            const el = document.getElementById("saveText");
+            if (el) el.textContent = "Sincronizado";
+            isApplyingRemote = false;
+          }
+        } catch (e) {
+          isApplyingRemote = false;
+        }
+      }, (err) => {
+        console.warn("Sync error:", err);
+      });
+    }
+
+    window._switchCloudSyncRoom = function (newRoomId) {
+      subscribeToRoom(newRoomId, true);
+    };
+
+    subscribeToRoom(roomId, true);
+  } catch (e) {
+    console.warn("Cloud sync unavailable:", e);
+  }
+})();
 </script>
 </body>
 </html>
