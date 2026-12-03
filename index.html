@@ -664,9 +664,9 @@
     background: var(--surface-solid);
     border-top: 1px solid var(--border);
     display: grid;
-    grid-template-columns: repeat(4, 1fr);
+    grid-template-columns: repeat(5, 1fr);
     z-index: 40;
-    padding: 6px 6px 9px;
+    padding: 6px 4px 9px;
     box-shadow: 0 -4px 16px rgba(0,0,0,0.07);
   }
   @media (min-width: 840px) {
@@ -676,7 +676,7 @@
     border: none;
     background: none;
     color: var(--text-muted);
-    font-size: 11px;
+    font-size: 10.5px;
     font-weight: 700;
     display: flex;
     flex-direction: column;
@@ -686,6 +686,31 @@
     padding: 5px 2px;
     border-radius: 11px;
     transition: all 0.15s ease;
+    position: relative;
+  }
+  .nav-pill-count {
+    position: absolute;
+    top: 2px;
+    right: 12%;
+    background: #ef4444;
+    color: #fff;
+    font-size: 9.5px;
+    font-weight: 800;
+    min-width: 16px;
+    height: 16px;
+    padding: 0 4px;
+    border-radius: 999px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .d-nav-count {
+    background: #ef4444;
+    color: #fff;
+    font-size: 10px;
+    font-weight: 800;
+    padding: 1px 6px;
+    border-radius: 999px;
   }
   .nav-btn.active {
     color: var(--primary);
@@ -1122,6 +1147,11 @@
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
         Actual
       </button>
+      <button class="d-nav-btn" id="dnav-tasks" onclick="switchTab('tasks')">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="9 11 12 14 22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+        Tareas
+        <span id="dnavTaskCount" class="d-nav-count" style="display:none;">0</span>
+      </button>
       <button class="d-nav-btn" id="dnav-progress" onclick="switchTab('progress')">
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
         Progreso
@@ -1157,6 +1187,11 @@
     <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
     <span>Actual</span>
   </button>
+  <button class="nav-btn" id="nav-tasks" onclick="switchTab('tasks')">
+    <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="9 11 12 14 22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+    <span>Tareas</span>
+    <span id="navTaskCount" class="nav-pill-count" style="display:none;">0</span>
+  </button>
   <button class="nav-btn" id="nav-progress" onclick="switchTab('progress')">
     <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
     <span>Progreso</span>
@@ -1184,8 +1219,8 @@
     <button class="btn btn-outline btn-sm" onclick="closeDrawer()">✕</button>
   </div>
 
-  <button class="drawer-menu-item" id="dmenu-tasks" onclick="openDrawerSection('tasks')">
-    <span>Tareas y Recordatorios</span>
+  <button class="drawer-menu-item" id="dmenu-tasks" onclick="closeDrawer(); switchTab('tasks');">
+    <span>Ir a Página de Tareas</span>
     <span id="drawerMenuTaskCount" class="badge b-avail">0</span>
   </button>
   <button class="drawer-menu-item" id="dmenu-settings" onclick="openDrawerSection('settings')">
@@ -1347,7 +1382,9 @@ let state = loadInitialState();
 let currentTab = "map";
 let mapFilter = "all";
 let mapSearch = "";
-let drawerSection = "tasks";
+let taskFilter = "pending";
+let taskCourseFilter = "all";
+let drawerSection = "settings";
 let groupFormDrafts = {};
 
 function loadInitialState() {
@@ -1782,7 +1819,7 @@ function renderMapTab() {
         </div>
       </div>
       <div style="display:flex;gap:7px;flex-wrap:wrap;">
-        <button class="btn btn-sm" style="background:rgba(255,255,255,0.22);color:#fff;border:1px solid rgba(255,255,255,0.35);box-shadow:none;" onclick="openDrawer('tasks')">
+        <button class="btn btn-sm" style="background:rgba(255,255,255,0.22);color:#fff;border:1px solid rgba(255,255,255,0.35);box-shadow:none;" onclick="switchTab('tasks')">
           Tareas (${pendingTasks.length})
         </button>
         <button class="btn btn-sm" style="background:#fff;color:var(--primary);box-shadow:0 3px 10px rgba(0,0,0,0.14);" onclick="openDrawer('settings')">
@@ -2373,108 +2410,303 @@ function renderCurrentTab() {
     <div class="card">
       <div class="section-title">
         <span>Tareas, Prácticas y Guardias Pendientes (${pendingAll.length})</span>
-        <button class="btn btn-primary btn-sm" onclick="openDrawer('tasks')">+ Nueva tarea</button>
+        <button class="btn btn-primary btn-sm" onclick="switchTab('tasks')">Ver todas / + Nueva</button>
       </div>
       ${pendingAll.length ? `
         <div class="quick-task-strip">
-          ${pendingAll.map(t => {
+          ${pendingAll.slice(0, 6).map(t => {
             const c = getCourse(t.courseId);
-            const isHigh = t.priority === "alta";
+            const isUrgent = t.priority === "alta" || (t.due && new Date(t.due).getTime() - Date.now() < 86400000);
             return `
-              <div class="mini-task-card ${isHigh ? 'urgent' : 'soon'}">
+              <div class="mini-task-card ${isUrgent ? 'urgent' : 'soon'}">
                 <div>
-                  <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:6px;">
-                    <strong style="font-size:12.5px;line-height:1.25;">${t.title}</strong>
-                    <input type="checkbox" style="cursor:pointer;flex-shrink:0;" title="Completar tarea" onchange="toggleTask('${t.id}')">
-                  </div>
-                  <div style="font-size:11px;color:var(--primary);font-weight:700;margin-top:3px;">${c ? c.name : 'General'}</div>
+                  <div style="font-size:12.5px;font-weight:800;line-height:1.25;">${t.title}</div>
+                  <div style="font-size:11px;color:var(--primary);font-weight:700;margin-top:2px;">${c ? c.name : 'General'}</div>
                 </div>
-                <div style="display:flex;justify-content:space-between;align-items:center;gap:4px;margin-top:4px;">
-                  <span class="badge ${isHigh ? 'b-curr' : 'b-plan'}">${(t.priority || 'media').toUpperCase()}</span>
-                  ${t.due ? `<span style="font-size:10.5px;color:var(--text-muted);font-weight:700;">${formatDateTime(t.due)}</span>` : ''}
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-top:4px;">
+                  <span style="font-size:10.5px;color:var(--text-muted);">${t.due ? formatDateTime(t.due) : 'Sin fecha'}</span>
+                  <button class="btn btn-green btn-sm" style="padding:3px 8px;font-size:11px;" onclick="toggleTask('${t.id}')">Listo</button>
                 </div>
               </div>
             `;
           }).join("")}
         </div>
-      ` : `<div style="font-size:12.5px;color:var(--text-muted);">No tienes entregas pendientes. Agrega tareas o prácticas desde cualquier materia o desde el botón superior.</div>`}
+      ` : `<div style="font-size:12.5px;color:var(--text-muted);">No tienes tareas pendientes. Agrega una desde la pestaña <strong>Tareas</strong>.</div>`}
     </div>
 
     <div class="split-layout">
       <div class="card">
         <div class="section-title">
           <span>Semestre Actual (${state.currentIds.length} materias)</span>
-          <span>${currCreds} créditos</span>
+          <span>${currCreds} / ${MAX_SEMESTER_CREDITS} créd.</span>
         </div>
-        ${state.currentIds.length ? `
-          <div style="display:flex;flex-direction:column;gap:9px;">
-            ${state.currentIds.map(cid => {
-              const c = getCourse(cid);
-              const sch = state.currentSchedule.find(s => s.courseId === cid);
-              const cTasks = state.tasks.filter(t => t.courseId === cid && !t.done);
-              return `
-                <div style="padding:11px 13px;background:var(--surface-2);border-radius:14px;border:1px solid var(--border);">
-                  <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;">
-                    <div style="min-width:0;">
-                      <strong style="font-size:13.5px;color:var(--primary);">${c.name}</strong>
-                      <div style="font-size:11.5px;color:var(--text-muted);margin-top:2px;">
-                        ${sch ? `${sch.groupName} ${sch.room ? '• ' + sch.room : ''} • ${sch.slots.map(s=>s.day.slice(0,3)+' '+format12h(s.start)+'-'+format12h(s.end)).join(', ')}` : `${c.code} • Cursando (sin horario fijo cargado)`}
-                      </div>
-                    </div>
-                    <div class="row-flex" style="flex-shrink:0;">
-                      <button class="btn btn-outline btn-sm" onclick="openCourseDetail('${cid}')">+ Tarea</button>
-                      <button class="btn btn-green btn-sm" onclick="toggleApproved('${cid}')">Aprobar</button>
-                      <button class="btn btn-outline btn-sm" onclick="toggleCurrent('${cid}')">✕</button>
-                    </div>
-                  </div>
-                  ${cTasks.length ? `
-                    <div style="margin-top:8px;padding-top:7px;border-top:1px dashed var(--border);display:flex;flex-direction:column;gap:4px;">
-                      ${cTasks.map(t => `
-                        <div style="display:flex;justify-content:space-between;align-items:center;font-size:11.5px;background:var(--surface-solid);padding:5px 8px;border-radius:8px;">
-                          <label style="display:flex;align-items:center;gap:6px;cursor:pointer;flex:1;min-width:0;">
-                            <input type="checkbox" onchange="toggleTask('${t.id}')">
-                            <span style="font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${t.title}</span>
-                          </label>
-                          ${t.due ? `<span style="color:var(--text-muted);font-size:10.5px;flex-shrink:0;margin-left:6px;">${formatDateTime(t.due)}</span>` : ''}
-                        </div>
-                      `).join("")}
-                    </div>
-                  ` : ""}
+        ${state.currentIds.length ? state.currentIds.map(cid => {
+          const c = getCourse(cid);
+          const sched = state.currentSchedule.find(s => s.courseId === cid);
+          return `
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:10px 0;border-bottom:1px solid var(--border);">
+              <div style="min-width:0;">
+                <strong style="font-size:13.5px;">${c.name}</strong>
+                <div style="font-size:11.5px;color:var(--text-muted);">
+                  ${c.code} • ${c.credits} cr. ${sched ? `• ${sched.groupName} (${sched.slots.map(s=>s.day.slice(0,3)+' '+s.start).join(', ')})` : ""}
                 </div>
-              `;
-            }).join("")}
-          </div>
-        ` : `<p style="font-size:13px;color:var(--text-muted);margin:0;">Aún no tienes materias cargadas en este semestre. Confirma un horario en el <strong>Planeador</strong> o marca una materia como <em>Cursando Actual</em> desde el Mapa.</p>`}
+              </div>
+              <div class="row-flex" style="flex-shrink:0;">
+                <button class="btn btn-green btn-sm" onclick="toggleApproved('${cid}')">Aprobar</button>
+                <button class="btn btn-outline btn-sm" onclick="toggleCurrent('${cid}')">Quitar</button>
+              </div>
+            </div>
+          `;
+        }).join("") : `<p style="font-size:13px;color:var(--text-muted);margin:0;">Aún no tienes materias cargadas en el semestre actual. Confirma una opción en el <strong>Planeador</strong> o márcalas desde el detalle de cada materia.</p>`}
       </div>
 
       <div class="card sticky-col">
-        <div class="section-title"><span>Horario Semanal Definitivo</span></div>
-        <div class="sched-table-wrap">
-          <table class="sched">
-            <thead>
-              <tr>${DAYS.map(d => `<th>${d.slice(0,3)}</th>`).join("")}</tr>
-            </thead>
-            <tbody>
-              <tr>
-                ${DAYS.map(d => {
-                  const dayItems = allEntries
-                    .filter(e => e.slot.day === d)
-                    .sort((a, b) => timeToMin(a.slot.start) - timeToMin(b.slot.start));
-                  return `<td>${dayItems.length ? dayItems.map(it => `
-                    <div class="slot-pill">
-                      <strong>${it.slot.start}-${it.slot.end}</strong><br>
-                      ${it.course.name}<br>
-                      <span style="color:var(--text-muted);">${it.groupName} ${it.room ? '('+it.room+')' : ''}</span>
-                    </div>
-                  `).join("") : `<span style="color:var(--text-muted);font-size:10.5px;">Libre</span>`}</td>`;
-                }).join("")}
-              </tr>
-            </tbody>
-          </table>
+        <div class="section-title">
+          <span>Horario Semanal Confirmado</span>
+          ${allEntries.length ? `<button class="btn btn-blue btn-sm" onclick="downloadICS()">Exportar .ICS</button>` : ""}
         </div>
+        ${allEntries.length ? `
+          <div class="sched-table-wrap">
+            <table class="sched">
+              <thead><tr>${DAYS.map(d => `<th>${d.slice(0,3)}</th>`).join("")}</tr></thead>
+              <tbody>
+                <tr>
+                  ${DAYS.map(d => {
+                    const dayItems = allEntries
+                      .filter(e => e.slot.day === d)
+                      .sort((a, b) => timeToMin(a.slot.start) - timeToMin(b.slot.start));
+                    return `<td>${dayItems.length ? dayItems.map(it => `
+                      <div class="slot-pill">
+                        <strong>${it.slot.start}-${it.slot.end}</strong><br>
+                        ${it.course.name}<br>
+                        <span style="color:var(--text-muted);">${it.groupName}${it.room ? ' • ' + it.room : ''}</span>
+                      </div>
+                    `).join("") : `<span style="color:var(--text-muted);font-size:10.5px;">Libre</span>`}</td>`;
+                  }).join("")}
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        ` : `<p style="font-size:13px;color:var(--text-muted);margin:0;">Aquí aparecerá tu horario definitivo cuando confirmes una opción en el Planeador.</p>`}
       </div>
     </div>
   `;
+}
+
+// --- TASKS & NOTIFICATIONS PAGE ---
+function renderTasksTab() {
+  const notifStatus = ("Notification" in window) ? Notification.permission : "unsupported";
+  const pendingCount = state.tasks.filter(t => !t.done).length;
+  const doneCount = state.tasks.filter(t => t.done).length;
+  const urgentCount = state.tasks.filter(t => !t.done && t.priority === "alta").length;
+
+  const filteredTasks = state.tasks.filter(t => {
+    if (taskFilter === "pending" && t.done) return false;
+    if (taskFilter === "done" && !t.done) return false;
+    if (taskFilter === "high" && (t.done || t.priority !== "alta")) return false;
+    if (taskCourseFilter !== "all" && (t.courseId || "") !== taskCourseFilter) return false;
+    return true;
+  }).sort((a, b) => {
+    if (a.done !== b.done) return a.done ? 1 : -1;
+    return (a.due || "9999").localeCompare(b.due || "9999");
+  });
+
+  const prioBadge = { alta: "b-curr", media: "b-plan", baja: "b-lock" };
+  const leadOptions = [
+    { val: 15, label: "15 min antes" },
+    { val: 30, label: "30 min antes" },
+    { val: 60, label: "1 hora antes" },
+    { val: 180, label: "3 horas antes" },
+    { val: 720, label: "12 horas antes" },
+    { val: 1440, label: "1 día antes" }
+  ];
+
+  return `
+    <div class="stats-grid">
+      <div class="stat-box">
+        <div class="stat-label">Pendientes</div>
+        <div class="stat-val">${pendingCount}</div>
+        <div class="stat-sub">Trabajos y prácticas activas</div>
+      </div>
+      <div class="stat-box" style="border-color:var(--amber);">
+        <div class="stat-label" style="color:var(--amber);">Prioridad Alta</div>
+        <div class="stat-val" style="color:var(--amber);">${urgentCount}</div>
+        <div class="stat-sub">Entregas urgentes</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-label">Completadas</div>
+        <div class="stat-val" style="color:var(--green);">${doneCount}</div>
+        <div class="stat-sub">Historial terminado</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-label">Alertas Push</div>
+        <div class="stat-val" style="font-size:16px;margin-top:6px;">
+          ${notifStatus === "granted" ? "Activas" : (notifStatus === "denied" ? "Bloqueadas" : "Inactivas")}
+        </div>
+        <div class="stat-sub">Aviso: ${leadOptions.find(o => o.val === (state.settings.notifyBeforeMin || 60))?.label || "1 hora antes"}</div>
+      </div>
+    </div>
+
+    <div class="card" style="background:linear-gradient(135deg, var(--surface), var(--primary-soft));border-color:var(--primary-border);">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
+        <div style="min-width:0;flex:1;">
+          <div style="font-size:14px;font-weight:800;color:var(--primary);">Centro de Notificaciones de Tareas</div>
+          <div style="font-size:12px;color:var(--text-muted);margin-top:2px;">
+            Recibe avisos automáticos en tu dispositivo antes de que venza cada trabajo, examen o guardia.
+          </div>
+        </div>
+        <div class="row-flex">
+          <select style="width:auto;margin-bottom:0;font-size:12px;padding:7px 10px;" onchange="updateNotifyLead(this.value)">
+            ${leadOptions.map(o => `<option value="${o.val}" ${(state.settings.notifyBeforeMin || 60) === o.val ? "selected" : ""}>Avisar ${o.label}</option>`).join("")}
+          </select>
+          ${notifStatus !== "granted"
+            ? `<button class="btn btn-primary btn-sm" onclick="requestNotificationsPermission()">Activar avisos</button>`
+            : `<button class="btn btn-outline btn-sm" onclick="sendTestTaskNotification()">Probar notificación</button>`
+          }
+        </div>
+      </div>
+      ${notifStatus === "denied" ? `<div class="conflict-box" style="margin-top:8px;margin-bottom:0;">Tu navegador bloqueó las notificaciones. Habilítalas en el candado junto a la barra de direcciones para recibir alertas.</div>` : ""}
+    </div>
+
+    <div class="split-layout">
+      <div class="card sticky-col">
+        <div class="section-title"><span>Nueva Tarea o Trabajo</span></div>
+        <label style="font-size:11.5px;font-weight:700;display:block;margin-bottom:4px;">Materia asociada</label>
+        <select id="pageTaskCourse">
+          <option value="">General / Sin materia</option>
+          ${state.currentIds.length ? `<optgroup label="Cursando Actual">${state.currentIds.map(id => `<option value="${id}">${getCourse(id)?.name}</option>`).join("")}</optgroup>` : ""}
+          <optgroup label="Todas las materias">
+            ${COURSES.map(c => `<option value="${c.id}">${c.name}</option>`).join("")}
+          </optgroup>
+        </select>
+
+        <label style="font-size:11.5px;font-weight:700;display:block;margin-bottom:4px;">Título del trabajo / examen / práctica</label>
+        <input type="text" id="pageTaskTitle" class="input-field" placeholder="Ej. Caso clínico de Cardiología, reporte de lab...">
+
+        <label style="font-size:11.5px;font-weight:700;display:block;margin-bottom:4px;">Notas o detalles (opcional)</label>
+        <input type="text" id="pageTaskNotes" class="input-field" placeholder="Ej. Subir en PDF a plataforma, llevar bata...">
+
+        <div style="display:grid;grid-template-columns:1.3fr 1fr;gap:8px;">
+          <div>
+            <label style="font-size:11.5px;font-weight:700;display:block;margin-bottom:4px;">Fecha y hora de entrega</label>
+            <input type="datetime-local" id="pageTaskDue" class="input-field">
+          </div>
+          <div>
+            <label style="font-size:11.5px;font-weight:700;display:block;margin-bottom:4px;">Prioridad</label>
+            <select id="pageTaskPrio">
+              <option value="media">Media</option>
+              <option value="alta">Alta</option>
+              <option value="baja">Baja</option>
+            </select>
+          </div>
+        </div>
+
+        <label style="display:flex;align-items:center;gap:8px;font-size:12.5px;font-weight:700;margin-bottom:12px;cursor:pointer;">
+          <input type="checkbox" id="pageTaskRemind" checked>
+          <span>Notificarme antes de la entrega</span>
+        </label>
+
+        <button class="btn btn-primary" style="width:100%;" onclick="addPageTask()">+ Guardar tarea y programar aviso</button>
+      </div>
+
+      <div class="card">
+        <div class="section-title">
+          <span>Mis Tareas (${filteredTasks.length})</span>
+          ${doneCount > 0 ? `<button class="btn btn-outline btn-sm" onclick="state.tasks=state.tasks.filter(t=>!t.done); saveState(); render();">Limpiar completadas (${doneCount})</button>` : ""}
+        </div>
+
+        <div class="filters">
+          <button class="chip ${taskFilter==='pending'?'active':''}" onclick="taskFilter='pending'; render()">Pendientes (${pendingCount})</button>
+          <button class="chip ${taskFilter==='high'?'active':''}" onclick="taskFilter='high'; render()">Urgentes (${urgentCount})</button>
+          <button class="chip ${taskFilter==='all'?'active':''}" onclick="taskFilter='all'; render()">Todas (${state.tasks.length})</button>
+          <button class="chip ${taskFilter==='done'?'active':''}" onclick="taskFilter='done'; render()">Completadas (${doneCount})</button>
+        </div>
+
+        <select style="margin-bottom:12px;" onchange="taskCourseFilter=this.value; render()">
+          <option value="all" ${taskCourseFilter==='all'?'selected':''}>Filtrar por materia: Todas</option>
+          <option value="" ${taskCourseFilter===''?'selected':''}>General / Sin materia</option>
+          ${COURSES.filter(c => state.tasks.some(t => t.courseId === c.id)).map(c => `
+            <option value="${c.id}" ${taskCourseFilter===c.id?'selected':''}>${c.name}</option>
+          `).join("")}
+        </select>
+
+        ${filteredTasks.length ? filteredTasks.map(t => {
+          const c = getCourse(t.courseId);
+          const isOverdue = !t.done && t.due && new Date(t.due).getTime() < Date.now();
+          return `
+            <div class="task-item ${t.done ? 'done' : ''}" style="${isOverdue ? 'border-color:var(--red);background:var(--red-bg);' : ''}">
+              <div style="display:flex;align-items:flex-start;gap:10px;cursor:pointer;flex:1;min-width:0;" onclick="toggleTask('${t.id}')">
+                <input type="checkbox" ${t.done ? 'checked' : ''} style="margin-top:3px;width:17px;height:17px;">
+                <div style="min-width:0;">
+                  <div style="font-size:13.5px;font-weight:700;word-break:break-word;">${t.title}</div>
+                  <div style="font-size:11.5px;color:var(--primary);font-weight:700;margin-top:1px;">${c ? c.name : 'General'}</div>
+                  ${t.notes ? `<div style="font-size:11.5px;color:var(--text-muted);margin-top:2px;">${t.notes}</div>` : ""}
+                  <div class="badges" style="margin-top:6px;">
+                    <span class="badge ${prioBadge[t.priority || 'media']}">${(t.priority || 'media').toUpperCase()}</span>
+                    ${t.due ? `<span class="badge ${isOverdue ? 'b-curr' : 'b-avail'}">${isOverdue ? 'Vencida: ' : 'Entrega: '}${formatDateTime(t.due)}</span>` : ""}
+                    ${t.remind && t.due && !t.done ? `<span class="badge b-plan">Aviso activo</span>` : ""}
+                  </div>
+                </div>
+              </div>
+              <button class="btn btn-outline btn-sm" title="Eliminar" onclick="deleteTask('${t.id}')">✕</button>
+            </div>
+          `;
+        }).join("") : `<div style="font-size:13px;color:var(--text-muted);padding:12px 0;">No hay tareas en esta vista. Agrega una desde el formulario.</div>`}
+      </div>
+    </div>
+  `;
+}
+
+function addPageTask() {
+  const title = document.getElementById("pageTaskTitle").value.trim();
+  const courseId = document.getElementById("pageTaskCourse").value;
+  const notes = document.getElementById("pageTaskNotes").value.trim();
+  const due = document.getElementById("pageTaskDue").value;
+  const priority = document.getElementById("pageTaskPrio").value;
+  const remind = document.getElementById("pageTaskRemind").checked;
+
+  if (!title) {
+    showToast("Escribe el título de la tarea");
+    return;
+  }
+
+  state.tasks.unshift({
+    id: "t-" + Date.now(),
+    courseId,
+    title,
+    notes,
+    due,
+    priority,
+    remind,
+    notified: false,
+    done: false
+  });
+  saveState();
+  showToast("Tarea agregada");
+
+  if (remind && due && "Notification" in window && Notification.permission === "default") {
+    Notification.requestPermission().then(() => render());
+  } else {
+    render();
+  }
+}
+
+function updateNotifyLead(mins) {
+  state.settings.notifyBeforeMin = parseInt(mins, 10) || 60;
+  saveState();
+  showToast("Tiempo de aviso actualizado");
+  render();
+}
+
+function sendTestTaskNotification() {
+  const pending = state.tasks.filter(t => !t.done);
+  const body = pending.length
+    ? `Tienes ${pending.length} tarea(s) pendiente(s). Próxima: ${pending[0].title}`
+    : "Las notificaciones de tareas y prácticas están funcionando correctamente.";
+  showToast("Notificación de prueba enviada");
+  if ("Notification" in window && Notification.permission === "granted") {
+    new Notification("Médico Cirujano UACJ — Recordatorio", { body });
+  }
 }
 
 // --- PROGRESS & PROJECTION ---
@@ -2595,38 +2827,13 @@ function updateTaskBadges() {
   const pending = state.tasks.filter(t => !t.done).length;
   const b1 = document.getElementById("drawerPendingBadge");
   const b2 = document.getElementById("drawerMenuTaskCount");
-  if (b1) {
-    b1.textContent = pending;
-    b1.style.display = pending > 0 ? "flex" : "none";
-  }
-  if (b2) b2.textContent = pending;
-}
-
-function addDrawerTask() {
-  const title = document.getElementById("drTaskTitle").value.trim();
-  const courseId = document.getElementById("drTaskCourse").value;
-  const due = document.getElementById("drTaskDue").value;
-  const priority = document.getElementById("drTaskPrio").value;
-  const remind = document.getElementById("drTaskRemind").checked;
-
-  if (!title) {
-    showToast("Escribe el nombre de la tarea");
-    return;
-  }
-  state.tasks.unshift({
-    id: "t-" + Date.now(),
-    courseId,
-    title,
-    due,
-    priority,
-    remind,
-    notified: false,
-    done: false
+  const b3 = document.getElementById("dnavTaskCount");
+  const b4 = document.getElementById("navTaskCount");
+  [b1, b2, b3, b4].forEach(el => {
+    if (!el) return;
+    el.textContent = pending;
+    el.style.display = pending > 0 ? "inline-flex" : "none";
   });
-  saveState();
-  showToast("Tarea agregada");
-  renderDrawerContent();
-  render();
 }
 
 function addQuickTaskForCourse(courseId) {
@@ -2679,29 +2886,34 @@ function requestNotificationsPermission() {
       showToast("Permiso de notificaciones denegado");
     }
     renderDrawerContent();
+    render();
   });
 }
 
-setInterval(() => {
+function checkDueTaskNotifications() {
   const now = Date.now();
   const leadMs = ((state.settings?.notifyBeforeMin) || 60) * 60000;
   let changed = false;
   state.tasks.forEach(t => {
     if (!t.done && t.remind && t.due && !t.notified) {
       const dueMs = new Date(t.due).getTime();
-      if (!isNaN(dueMs) && dueMs - now <= leadMs && dueMs - now > -3600000) {
+      if (!isNaN(dueMs) && dueMs - now <= leadMs && dueMs - now > -86400000) {
         t.notified = true;
         changed = true;
         const cName = getCourse(t.courseId)?.name || "General";
-        showToast(`Recordatorio: ${t.title} (${cName})`);
+        const isLate = dueMs < now;
+        const prefix = isLate ? "Entrega vencida" : "Entrega próxima";
+        showToast(`${prefix}: ${t.title} (${cName})`);
         if ("Notification" in window && Notification.permission === "granted") {
-          new Notification(`Entrega próxima: ${t.title}`, { body: `Materia: ${cName}` });
+          new Notification(`${prefix}: ${t.title}`, { body: `Materia: ${cName} • ${formatDateTime(t.due)}` });
         }
       }
     }
   });
   if (changed) saveState();
-}, 30000);
+}
+
+setInterval(checkDueTaskNotifications, 20000);
 
 function setThemeOption(theme) {
   state.settings.theme = theme;
@@ -2718,66 +2930,15 @@ function toggleDarkMode(val) {
 }
 
 function renderDrawerContent() {
-  document.getElementById("dmenu-tasks")?.classList.toggle("active", drawerSection === "tasks");
-  document.getElementById("dmenu-settings")?.classList.toggle("active", drawerSection === "settings");
+  document.getElementById("dmenu-tasks")?.classList.toggle("active", currentTab === "tasks");
+  document.getElementById("dmenu-settings")?.classList.toggle("active", true);
 
   const body = document.getElementById("drawerDynamicBody");
   if (!body) return;
 
-  if (drawerSection === "tasks") {
-    const prioBadge = { alta: "b-curr", media: "b-plan", baja: "b-lock" };
-    body.innerHTML = `
-      <div style="font-size:14px;font-weight:800;color:var(--primary);margin-bottom:8px;">Nueva Tarea / Práctica</div>
-      <select id="drTaskCourse">
-        <option value="">General / Sin materia</option>
-        ${state.currentIds.length ? `<optgroup label="Cursando Actual">${state.currentIds.map(id => `<option value="${id}">${getCourse(id)?.name}</option>`).join("")}</optgroup>` : ""}
-        <optgroup label="Todas las materias">
-          ${COURSES.map(c => `<option value="${c.id}">${c.name}</option>`).join("")}
-        </optgroup>
-      </select>
-      <input type="text" id="drTaskTitle" class="input-field" placeholder="Ej. Historia clínica, reporte de Anatomía...">
-      <div style="display:grid;grid-template-columns:1.3fr 1fr;gap:6px;">
-        <input type="datetime-local" id="drTaskDue" class="input-field">
-        <select id="drTaskPrio">
-          <option value="media">Prioridad Media</option>
-          <option value="alta">Prioridad Alta</option>
-          <option value="baja">Prioridad Baja</option>
-        </select>
-      </div>
-      <label style="display:flex;align-items:center;gap:7px;font-size:12px;font-weight:700;margin-bottom:10px;cursor:pointer;">
-        <input type="checkbox" id="drTaskRemind" checked>
-        <span>Avisarme antes de la entrega</span>
-      </label>
-      <button class="btn btn-primary" style="width:100%;margin-bottom:14px;" onclick="addDrawerTask()">+ Agregar tarea</button>
-
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
-        <span style="font-size:13px;font-weight:800;">Lista de Tareas (${state.tasks.length})</span>
-        ${state.tasks.some(t => t.done) ? `<button class="btn btn-outline btn-sm" style="padding:3px 8px;font-size:11px;" onclick="state.tasks=state.tasks.filter(t=>!t.done); saveState(); renderDrawerContent(); render();">Limpiar hechas</button>` : ""}
-      </div>
-      ${state.tasks.length ? state.tasks.map(t => {
-        const c = getCourse(t.courseId);
-        return `
-          <div class="task-item ${t.done ? 'done' : ''}">
-            <div style="display:flex;align-items:flex-start;gap:8px;cursor:pointer;flex:1;min-width:0;" onclick="toggleTask('${t.id}')">
-              <input type="checkbox" ${t.done ? 'checked' : ''} style="margin-top:3px;">
-              <div style="min-width:0;">
-                <div style="font-size:12.5px;font-weight:700;word-break:break-word;">${t.title}</div>
-                <div style="font-size:11px;color:var(--text-muted);">${c ? c.name : 'General'}</div>
-                <div class="badges" style="margin-top:4px;">
-                  <span class="badge ${prioBadge[t.priority || 'media']}">${(t.priority || 'media').toUpperCase()}</span>
-                  ${t.due ? `<span class="badge b-avail">${formatDateTime(t.due)}</span>` : ""}
-                </div>
-              </div>
-            </div>
-            <button class="btn btn-outline btn-sm" onclick="deleteTask('${t.id}')">✕</button>
-          </div>
-        `;
-      }).join("") : `<div style="font-size:12px;color:var(--text-muted);">No tienes tareas registradas aún.</div>`}
-    `;
-  } else {
-    const s = state.settings;
-    const notifStatus = ("Notification" in window) ? Notification.permission : "unsupported";
-    body.innerHTML = `
+  const s = state.settings;
+  const notifStatus = ("Notification" in window) ? Notification.permission : "unsupported";
+  body.innerHTML = `
       <div style="font-size:14px;font-weight:800;color:var(--primary);margin-bottom:10px;">Apariencia y Tema</div>
 
       <div style="display:flex;justify-content:space-between;align-items:center;padding:10px 12px;background:var(--surface-2);border-radius:12px;margin-bottom:12px;">
@@ -2821,7 +2982,6 @@ function renderDrawerContent() {
         <button class="btn btn-primary btn-sm" onclick="requestNotificationsPermission()">Activar notificaciones del navegador</button>
       </div>
     `;
-  }
 }
 
 // --- BACKUP & CROSS-DEVICE SYNC ---
@@ -2971,6 +3131,7 @@ function render() {
   if (currentTab === "map") main.innerHTML = renderMapTab();
   else if (currentTab === "planner") main.innerHTML = renderPlannerTab();
   else if (currentTab === "current") main.innerHTML = renderCurrentTab();
+  else if (currentTab === "tasks") main.innerHTML = renderTasksTab();
   else if (currentTab === "progress") main.innerHTML = renderProgressTab();
 }
 
@@ -3085,6 +3246,7 @@ function triggerInstallApp() {
 applyAppearance();
 updateTaskBadges();
 render();
+setTimeout(checkDueTaskNotifications, 1500);
 </script>
 </body>
 </html>
