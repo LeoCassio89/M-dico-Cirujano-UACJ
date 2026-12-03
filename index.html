@@ -304,8 +304,77 @@
     box-shadow: 0 4px 12px rgba(15, 118, 110, 0.16);
   }
 
+  .horizontal-board {
+    display: flex;
+    flex-direction: row;
+    align-items: stretch;
+    gap: 18px;
+    overflow-x: auto;
+    padding: 8px 6px 18px;
+    -webkit-overflow-scrolling: touch;
+    scroll-snap-type: x proximity;
+  }
+  .horizontal-board::-webkit-scrollbar { height: 8px; }
+  .horizontal-board::-webkit-scrollbar-thumb {
+    background: var(--primary-border);
+    border-radius: 999px;
+  }
+
+  .level-column {
+    flex: 0 0 auto;
+    background: var(--surface);
+    border: 1.5px solid var(--border);
+    border-radius: 18px;
+    padding: 12px;
+    box-shadow: var(--shadow);
+    scroll-snap-align: start;
+  }
+
+  .level-col-header {
+    background: linear-gradient(125deg, var(--primary), var(--primary-2));
+    color: #fff;
+    padding: 9px 14px;
+    border-radius: 12px;
+    font-weight: 800;
+    font-size: 13.5px;
+    margin-bottom: 12px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    box-shadow: 0 3px 10px rgba(15, 118, 110, 0.16);
+  }
+
+  .courses-stack {
+    display: grid;
+    grid-auto-flow: column;
+    grid-template-rows: repeat(6, minmax(0, 1fr));
+    grid-auto-columns: 265px;
+    gap: 10px;
+  }
+  @media (min-width: 900px) {
+    .courses-stack {
+      grid-auto-columns: 280px;
+    }
+  }
+
   .courses-grid {
     display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px;
+  }
+  @media (min-width: 620px) { .courses-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  @media (min-width: 960px) { .courses-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+
+  .selected-inspector {
+    background: var(--surface);
+    border: 1.5px solid var(--primary-border);
+    border-radius: 14px;
+    padding: 11px 14px;
+    margin-bottom: 10px;
+    box-shadow: var(--shadow);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
   }
   @media (min-width: 620px) { .courses-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
   @media (min-width: 960px) { .courses-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
@@ -382,10 +451,38 @@
     pointer-events: none;
     box-shadow: 0 2px 6px rgba(0,0,0,0.14);
   }
-  .rel-tag.prereq { background: #f59e0b; color: #fff; }
-  .rel-tag.unlocks { background: #10b981; color: #fff; }
+  .rel-tag.prereq { background: #fef3c7; color: #b45309; border: 1px solid #f59e0b; }
+  .rel-tag.unlocks { background: #d1fae5; color: #047857; border: 1px solid #10b981; }
 
-  #mapWrapper { position: relative; }
+  #mapWrapper {
+    position: relative;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+  #connectorSvg {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+    z-index: 15;
+    overflow: visible;
+  }
+  .conn-path {
+    fill: none;
+    stroke-width: 2.2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    stroke-dasharray: 2 7;
+    opacity: 0.88;
+  }
+  .conn-path-glow {
+    fill: none;
+    stroke-width: 6;
+    stroke-linecap: round;
+    opacity: 0.14;
+  }
   #connectorSvg {
     position: absolute;
     top: 0;
@@ -1157,19 +1254,14 @@ function switchTab(tab) {
 function openModal(id) { document.getElementById(id).classList.add("open"); }
 function closeModal(id) {
   document.getElementById(id).classList.remove("open");
-  if (id === "detailModal" && currentTab === "map") {
-    pinnedCourseId = null;
-    focusedCourseId = null;
-    clearCourseConnections();
-  }
 }
 
-/* Visual Connectors & Desktop Tooltip */
+/* Visual Connectors & iPad Tap Inspector */
 function highlightCourseConnections(id) {
   const c = getCourse(id);
-  const wrapper = document.getElementById("mapWrapper");
+  const board = document.getElementById("horizontalBoard");
   const svg = document.getElementById("connectorSvg");
-  if (!c || !wrapper || !svg) return;
+  if (!c || !board || !svg) return;
 
   const prereqIds = new Set(c.prereqs || []);
   const unlockIds = new Set(getDependents(id).map(u => u.id));
@@ -1192,52 +1284,51 @@ function highlightCourseConnections(id) {
     }
   });
 
-  const wRect = wrapper.getBoundingClientRect();
+  const bRect = board.getBoundingClientRect();
   const srcEl = document.querySelector(`.course-card[data-course-id="${id}"]`);
   if (!srcEl) { svg.innerHTML = ""; return; }
   const sRect = srcEl.getBoundingClientRect();
-  const sx = sRect.left - wRect.left + sRect.width / 2;
-  const sy = sRect.top - wRect.top + sRect.height / 2;
 
-  let defs = `
-    <defs>
-      <marker id="arrowUnlock" markerWidth="8" markerHeight="8" refX="6" refY="4" orient="auto">
-        <path d="M0,1 L7,4 L0,7 Z" fill="#10b981" />
-      </marker>
-      <marker id="arrowPrereq" markerWidth="8" markerHeight="8" refX="6" refY="4" orient="auto">
-        <path d="M0,1 L7,4 L0,7 Z" fill="#f59e0b" />
-      </marker>
-    </defs>
-  `;
+  const sxLeft = sRect.left - bRect.left;
+  const sxRight = sRect.right - bRect.left;
+  const sxCenter = sRect.left - bRect.left + sRect.width / 2;
+  const sy = sRect.top - bRect.top + sRect.height / 2;
+
   let paths = "";
 
   prereqIds.forEach(pid => {
     const pEl = document.querySelector(`.course-card[data-course-id="${pid}"]`);
     if (!pEl) return;
     const pRect = pEl.getBoundingClientRect();
-    const px = pRect.left - wRect.left + pRect.width / 2;
-    const py = pRect.top - wRect.top + pRect.height / 2;
-    const cx = (px + sx) / 2;
-    const cy = Math.min(py, sy) - 34;
-    paths += `<path class="conn-path" d="M ${px} ${py} Q ${cx} ${cy} ${sx} ${sy}" stroke="#f59e0b" marker-end="url(#arrowPrereq)" />`;
-    paths += `<circle cx="${px}" cy="${py}" r="4.5" fill="#f59e0b" />`;
+    const px = pRect.right - bRect.left;
+    const py = pRect.top - bRect.top + pRect.height / 2;
+    const tx = sxLeft;
+    const dx = Math.max(40, Math.abs(tx - px) * 0.48);
+    const dStr = `M ${px} ${py} C ${px + dx} ${py}, ${tx - dx} ${sy}, ${tx} ${sy}`;
+    paths += `<path class="conn-path-glow" d="${dStr}" stroke="#f59e0b" />`;
+    paths += `<path class="conn-path" d="${dStr}" stroke="#f59e0b" />`;
+    paths += `<circle cx="${px}" cy="${py}" r="4" fill="#fff" stroke="#f59e0b" stroke-width="2.2" />`;
   });
 
   unlockIds.forEach(uid => {
     const uEl = document.querySelector(`.course-card[data-course-id="${uid}"]`);
     if (!uEl) return;
     const uRect = uEl.getBoundingClientRect();
-    const ux = uRect.left - wRect.left + uRect.width / 2;
-    const uy = uRect.top - wRect.top + uRect.height / 2;
-    const cx = (sx + ux) / 2;
-    const cy = Math.min(sy, uy) - 34;
-    paths += `<path class="conn-path" d="M ${sx} ${sy} Q ${cx} ${cy} ${ux} ${uy}" stroke="#10b981" marker-end="url(#arrowUnlock)" />`;
-    paths += `<circle cx="${ux}" cy="${uy}" r="4.5" fill="#10b981" />`;
+    const ux = uRect.left - bRect.left;
+    const uy = uRect.top - bRect.top + uRect.height / 2;
+    const fx = sxRight;
+    const dx = Math.max(40, Math.abs(ux - fx) * 0.48);
+    const dStr = `M ${fx} ${sy} C ${fx + dx} ${sy}, ${ux - dx} ${uy}, ${ux} ${uy}`;
+    paths += `<path class="conn-path-glow" d="${dStr}" stroke="#10b981" />`;
+    paths += `<path class="conn-path" d="${dStr}" stroke="#10b981" />`;
+    paths += `<circle cx="${ux}" cy="${uy}" r="4" fill="#fff" stroke="#10b981" stroke-width="2.2" />`;
   });
 
-  paths += `<circle cx="${sx}" cy="${sy}" r="5.5" fill="var(--primary)" stroke="#ffffff" stroke-width="2" />`;
-  svg.setAttribute("viewBox", `0 0 ${Math.max(1, wRect.width)} ${Math.max(1, wRect.height)}`);
-  svg.innerHTML = defs + paths;
+  paths += `<circle cx="${sxCenter}" cy="${sy}" r="5" fill="var(--primary)" stroke="#ffffff" stroke-width="2" />`;
+  svg.setAttribute("viewBox", `0 0 ${Math.max(1, board.scrollWidth)} ${Math.max(1, board.scrollHeight)}`);
+  svg.style.width = board.scrollWidth + "px";
+  svg.style.height = board.scrollHeight + "px";
+  svg.innerHTML = paths;
 }
 
 function clearCourseConnections() {
@@ -1247,6 +1338,19 @@ function clearCourseConnections() {
     el.classList.remove("rel-active", "rel-prereq", "rel-unlocks", "rel-dimmed");
     el.querySelectorAll(".rel-tag").forEach(t => t.remove());
   });
+}
+
+function selectMapCourse(id, e) {
+  if (e) e.stopPropagation();
+  if (pinnedCourseId === id) {
+    pinnedCourseId = null;
+    focusedCourseId = null;
+    render();
+    return;
+  }
+  pinnedCourseId = id;
+  focusedCourseId = id;
+  render();
 }
 
 function handleCardHoverEnter(e, id) {
@@ -1317,10 +1421,6 @@ function openCourseDetail(id) {
   hideTooltip();
   const c = getCourse(id);
   if (!c) return;
-  if (currentTab === "map") {
-    pinnedCourseId = id;
-    highlightCourseConnections(id);
-  }
   const isApp = state.approvedIds.includes(id);
   const isPlan = state.plannedIds.includes(id);
   const isCurr = state.currentIds.includes(id);
@@ -1429,7 +1529,7 @@ function renderCourseCard(c) {
   return `
     <div class="${cls}"
          data-course-id="${c.id}"
-         onclick="openCourseDetail('${c.id}')"
+         onclick="selectMapCourse('${c.id}', event)"
          onmouseenter="handleCardHoverEnter(event, '${c.id}')"
          onmousemove="moveCardTooltip(event)"
          onmouseleave="handleCardHoverLeave()">
@@ -1495,12 +1595,14 @@ function renderMapTab() {
     const lvlApp = COURSES.filter(c => c.level === lvl && state.approvedIds.includes(c.id)).length;
     const lvlTot = COURSES.filter(c => c.level === lvl).length;
     levelsHtml += `
-      <div class="level-banner">
-        <span>${lvl === "Optativas" ? "Catálogo Oficial de Optativas" : "Nivel " + lvl}</span>
-        <span style="font-size:12px;font-weight:700;">${lvlApp}/${lvlTot} aprobadas</span>
-      </div>
-      <div class="courses-grid">
-        ${list.map(renderCourseCard).join("")}
+      <div class="level-column">
+        <div class="level-col-header">
+          <span>${lvl === "Optativas" ? "Optativas" : "Nivel " + lvl}</span>
+          <span style="font-size:11.5px;font-weight:700;">${lvlApp}/${lvlTot}</span>
+        </div>
+        <div class="courses-stack">
+          ${list.map(renderCourseCard).join("")}
+        </div>
       </div>
     `;
   });
@@ -1509,6 +1611,45 @@ function renderMapTab() {
   const circ = 2 * Math.PI * r;
   const dashOffset = circ - (Math.min(100, parseFloat(pct)) / 100) * circ;
   const pendingTasks = state.tasks.filter(t => !t.done);
+
+  let inspectorHtml = "";
+  if (pinnedCourseId) {
+    const sc = getCourse(pinnedCourseId);
+    if (sc) {
+      const unlocks = getDependents(sc.id);
+      const isApp = state.approvedIds.includes(sc.id);
+      const isPlan = state.plannedIds.includes(sc.id);
+      const unlocked = isCourseUnlocked(sc);
+      const missing = getMissingPrereqs(sc);
+      inspectorHtml = `
+        <div class="selected-inspector">
+          <div style="min-width:0;flex:1;">
+            <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+              <strong style="font-size:14px;color:var(--primary);">${sc.name}</strong>
+              <span class="badge b-avail">${sc.code} • ${sc.credits} créd.</span>
+              ${!isApp && !unlocked ? `<span class="badge b-red">Bloqueada (${missing.join(", ")})</span>` : ""}
+            </div>
+            <div style="font-size:12px;color:var(--text-muted);margin-top:4px;">
+              <strong>Se desbloquean (${unlocks.length}):</strong>
+              ${unlocks.length ? unlocks.map(u => `<span style="color:var(--green);font-weight:700;">${u.name}</span>`).join(" • ") : "Ninguna materia posterior"}
+            </div>
+          </div>
+          <div class="row-flex" style="flex-shrink:0;">
+            ${(isApp || unlocked) ? `
+              <button class="btn ${isApp ? 'btn-green' : 'btn-outline'} btn-sm" onclick="toggleApproved('${sc.id}')">
+                ${isApp ? '✓ Aprobada' : 'Aprobar'}
+              </button>
+            ` : ''}
+            <button class="btn ${isPlan ? 'btn-blue' : 'btn-outline'} btn-sm" onclick="togglePlanned('${sc.id}')">
+              ${isPlan ? 'Planeada' : 'Planear'}
+            </button>
+            <button class="btn btn-outline btn-sm" onclick="openCourseDetail('${sc.id}')">Tareas / Info</button>
+            <button class="btn btn-outline btn-sm" title="Quitar selección" onclick="pinnedCourseId=null; focusedCourseId=null; render();">✕</button>
+          </div>
+        </div>
+      `;
+    }
+  }
 
   return `
     <div class="hero-banner">
@@ -1527,7 +1668,7 @@ function renderMapTab() {
             ${state.approvedIds.length} de ${COURSES.length} materias • Planeadas: <strong>${planCreds}/${MAX_SEMESTER_CREDITS} cr.</strong>
           </div>
           <div style="font-size:11px;opacity:0.85;margin-top:4px;">
-            Toca cualquier materia para ver clave, prerrequisitos, destrabes y tareas.
+            Toca una materia en el mapa horizontal para iluminar qué materias desbloquea.
           </div>
         </div>
       </div>
@@ -1553,792 +1694,17 @@ function renderMapTab() {
     </div>
 
     <div style="display:flex;gap:12px;flex-wrap:wrap;align-items:center;font-size:11.5px;color:var(--text-muted);margin-bottom:8px;">
-      <span>Pasa el cursor o selecciona una materia para ver sus conexiones:</span>
+      <span>Desliza horizontalmente y toca una materia para ver sus conexiones:</span>
       <span style="display:inline-flex;align-items:center;gap:5px;"><span style="width:10px;height:10px;border-radius:50%;background:#f59e0b;display:inline-block;"></span> Antecedente requerido</span>
       <span style="display:inline-flex;align-items:center;gap:5px;"><span style="width:10px;height:10px;border-radius:50%;background:#10b981;display:inline-block;"></span> Materia que se desbloquea</span>
     </div>
 
-    <div id="mapWrapper">
-      <svg id="connectorSvg"></svg>
-      ${levelsHtml || `<div class="card">No hay materias que coincidan con el filtro.</div>`}
-    </div>
-  `;
-}
+    ${inspectorHtml}
 
-// --- PLANNER & SCHEDULE OPTIONS (CON LABORATORIO / COMPLEMENTARIA) ---
-function timeToMin(t) {
-  const [h, m] = t.split(":").map(Number);
-  return h * 60 + m;
-}
-
-function format12h(t) {
-  if (!t) return "";
-  const [hStr, mStr] = t.split(":");
-  let h = parseInt(hStr, 10);
-  const ampm = h >= 12 ? "p. m." : "a. m.";
-  h = h % 12 || 12;
-  return `${h}:${mStr} ${ampm}`;
-}
-
-function slotsOverlap(s1, s2) {
-  if (s1.day !== s2.day) return false;
-  return timeToMin(s1.start) < timeToMin(s2.end) && timeToMin(s2.start) < timeToMin(s1.end);
-}
-
-function getAllGroupSlots(grp) {
-  const list = [];
-  if (!grp) return list;
-  (grp.slots || []).forEach(sl => list.push({ ...sl, isLab: false }));
-  if (grp.hasLab && Array.isArray(grp.labSlots)) {
-    grp.labSlots.forEach(sl => list.push({ ...sl, isLab: true }));
-  }
-  return list;
-}
-
-function getOptionConflicts(option) {
-  const entries = [];
-  state.plannedIds.forEach(cid => {
-    const gid = option.selections[cid];
-    const grp = (state.candidateGroups[cid] || []).find(g => g.id === gid);
-    if (grp) {
-      getAllGroupSlots(grp).forEach(sl => entries.push({ course: getCourse(cid), group: grp, slot: sl }));
-    }
-  });
-  const conflicts = [];
-  for (let i = 0; i < entries.length; i++) {
-    for (let j = i + 1; j < entries.length; j++) {
-      if (slotsOverlap(entries[i].slot, entries[j].slot)) {
-        const tagI = entries[i].slot.isLab ? " [Complemento]" : "";
-        const tagJ = entries[j].slot.isLab ? " [Complemento]" : "";
-        conflicts.push(`${entries[i].course.name}${tagI} (${entries[i].group.groupName}) choca con ${entries[j].course.name}${tagJ} (${entries[j].group.groupName}) el ${entries[i].slot.day}`);
-      }
-    }
-  }
-  return { entries, conflicts };
-}
-
-function getDraft(cid) {
-  if (!groupFormDrafts[cid]) {
-    groupFormDrafts[cid] = {
-      open: false,
-      editGroupId: null,
-      teacher: "",
-      days: ["Lunes", "Miércoles"],
-      sameMode: true,
-      start: "09:00",
-      end: "11:00",
-      perDay: {},
-      room: "",
-      groupName: "",
-      note: "",
-      hasLab: false,
-      labTeacher: "",
-      labDays: ["Viernes"],
-      labSameMode: true,
-      labStart: "11:00",
-      labEnd: "13:00",
-      labPerDay: {},
-      labRoom: "",
-      labGroupName: ""
-    };
-  }
-  return groupFormDrafts[cid];
-}
-
-function openNewGroupForm(cid) {
-  groupFormDrafts[cid] = {
-    open: true,
-    editGroupId: null,
-    teacher: "",
-    days: ["Lunes", "Miércoles"],
-    sameMode: true,
-    start: "09:00",
-    end: "11:00",
-    perDay: {},
-    room: "",
-    groupName: "",
-    note: "",
-    hasLab: false,
-    labTeacher: "",
-    labDays: ["Viernes"],
-    labSameMode: true,
-    labStart: "11:00",
-    labEnd: "13:00",
-    labPerDay: {},
-    labRoom: "",
-    labGroupName: ""
-  };
-  render();
-}
-
-function openEditGroupForm(cid, gid) {
-  const grp = (state.candidateGroups[cid] || []).find(g => g.id === gid);
-  if (!grp) return;
-  const days = grp.slots.map(s => s.day);
-  const first = grp.slots[0] || { start: "09:00", end: "11:00" };
-  const isSame = grp.sameScheduleMode !== undefined
-    ? grp.sameScheduleMode
-    : grp.slots.every(s => s.start === first.start && s.end === first.end);
-  const perDay = {};
-  grp.slots.forEach(s => { perDay[s.day] = { start: s.start, end: s.end }; });
-
-  const lSlots = grp.labSlots || [];
-  const lDays = lSlots.map(s => s.day);
-  const lFirst = lSlots[0] || { start: "11:00", end: "13:00" };
-  const lIsSame = grp.labSameScheduleMode !== undefined
-    ? grp.labSameScheduleMode
-    : lSlots.every(s => s.start === lFirst.start && s.end === lFirst.end);
-  const lPerDay = {};
-  lSlots.forEach(s => { lPerDay[s.day] = { start: s.start, end: s.end }; });
-
-  groupFormDrafts[cid] = {
-    open: true,
-    editGroupId: gid,
-    teacher: grp.teacher || "",
-    days: days.length ? days : ["Lunes"],
-    sameMode: isSame,
-    start: first.start,
-    end: first.end,
-    perDay,
-    room: grp.room || "",
-    groupName: grp.groupName || "",
-    note: grp.note || "",
-    hasLab: !!grp.hasLab,
-    labTeacher: grp.labTeacher || "",
-    labDays: lDays.length ? lDays : ["Viernes"],
-    labSameMode: lIsSame,
-    labStart: lFirst.start,
-    labEnd: lFirst.end,
-    labPerDay: lPerDay,
-    labRoom: grp.labRoom || "",
-    labGroupName: grp.labGroupName || ""
-  };
-  render();
-}
-
-function closeGroupForm(cid) {
-  if (groupFormDrafts[cid]) groupFormDrafts[cid].open = false;
-  render();
-}
-
-function syncDraftInputs(cid) {
-  const d = getDraft(cid);
-  const tEl = document.getElementById(`dfTeacher_${cid}`);
-  const rEl = document.getElementById(`dfRoom_${cid}`);
-  const gEl = document.getElementById(`dfGroup_${cid}`);
-  const nEl = document.getElementById(`dfNote_${cid}`);
-  if (tEl) d.teacher = tEl.value;
-  if (rEl) d.room = rEl.value;
-  if (gEl) d.groupName = gEl.value;
-  if (nEl) d.note = nEl.value;
-
-  if (d.sameMode) {
-    const sEl = document.getElementById(`dfStart_${cid}`);
-    const eEl = document.getElementById(`dfEnd_${cid}`);
-    if (sEl) d.start = sEl.value;
-    if (eEl) d.end = eEl.value;
-  } else {
-    d.days.forEach(day => {
-      const sEl = document.getElementById(`dfDayStart_${cid}_${day}`);
-      const eEl = document.getElementById(`dfDayEnd_${cid}_${day}`);
-      if (sEl && eEl) d.perDay[day] = { start: sEl.value, end: eEl.value };
-    });
-  }
-
-  if (d.hasLab) {
-    const ltEl = document.getElementById(`dfLabTeacher_${cid}`);
-    const lrEl = document.getElementById(`dfLabRoom_${cid}`);
-    const lgEl = document.getElementById(`dfLabGroup_${cid}`);
-    if (ltEl) d.labTeacher = ltEl.value;
-    if (lrEl) d.labRoom = lrEl.value;
-    if (lgEl) d.labGroupName = lgEl.value;
-
-    if (d.labSameMode) {
-      const lsEl = document.getElementById(`dfLabStart_${cid}`);
-      const leEl = document.getElementById(`dfLabEnd_${cid}`);
-      if (lsEl) d.labStart = lsEl.value;
-      if (leEl) d.labEnd = leEl.value;
-    } else {
-      d.labDays.forEach(day => {
-        const lsEl = document.getElementById(`dfLabDayStart_${cid}_${day}`);
-        const leEl = document.getElementById(`dfLabDayEnd_${cid}_${day}`);
-        if (lsEl && leEl) d.labPerDay[day] = { start: lsEl.value, end: leEl.value };
-      });
-    }
-  }
-}
-
-function toggleDraftLab(cid) {
-  syncDraftInputs(cid);
-  const d = getDraft(cid);
-  d.hasLab = !d.hasLab;
-  render();
-}
-
-function toggleDraftLabDay(cid, day) {
-  syncDraftInputs(cid);
-  const d = getDraft(cid);
-  const idx = d.labDays.indexOf(day);
-  if (idx >= 0) {
-    if (d.labDays.length === 1) {
-      showToast("Selecciona al menos un día para el laboratorio");
-      return;
-    }
-    d.labDays.splice(idx, 1);
-  } else {
-    d.labDays.push(day);
-    d.labDays.sort((a, b) => DAYS.indexOf(a) - DAYS.indexOf(b));
-    if (!d.labPerDay[day]) d.labPerDay[day] = { start: d.labStart, end: d.labEnd };
-  }
-  render();
-}
-
-function setDraftLabSameMode(cid, same) {
-  syncDraftInputs(cid);
-  const d = getDraft(cid);
-  d.labSameMode = same;
-  if (!same) {
-    d.labDays.forEach(day => {
-      if (!d.labPerDay[day]) d.labPerDay[day] = { start: d.labStart, end: d.labEnd };
-    });
-  }
-  render();
-}
-
-function toggleDraftDay(cid, day) {
-  syncDraftInputs(cid);
-  const d = getDraft(cid);
-  const idx = d.days.indexOf(day);
-  if (idx >= 0) {
-    if (d.days.length === 1) {
-      showToast("Selecciona al menos un día de sesión");
-      return;
-    }
-    d.days.splice(idx, 1);
-  } else {
-    d.days.push(day);
-    d.days.sort((a, b) => DAYS.indexOf(a) - DAYS.indexOf(b));
-    if (!d.perDay[day]) d.perDay[day] = { start: d.start, end: d.end };
-  }
-  render();
-}
-
-function setDraftSameMode(cid, same) {
-  syncDraftInputs(cid);
-  const d = getDraft(cid);
-  d.sameMode = same;
-  if (!same) {
-    d.days.forEach(day => {
-      if (!d.perDay[day]) d.perDay[day] = { start: d.start, end: d.end };
-    });
-  }
-  render();
-}
-
-function saveDraftGroup(cid) {
-  syncDraftInputs(cid);
-  const d = getDraft(cid);
-  if (!d.days.length) {
-    showToast("Elige al menos un día");
-    return;
-  }
-  const slots = [];
-  if (d.sameMode) {
-    if (!d.start || !d.end || timeToMin(d.start) >= timeToMin(d.end)) {
-      showToast("Revisa la hora de inicio y fin");
-      return;
-    }
-    d.days.forEach(day => slots.push({ day, start: d.start, end: d.end }));
-  } else {
-    for (const day of d.days) {
-      const pair = d.perDay[day] || { start: d.start, end: d.end };
-      if (!pair.start || !pair.end || timeToMin(pair.start) >= timeToMin(pair.end)) {
-        showToast(`Revisa la hora de inicio y fin del ${day}`);
-        return;
-      }
-      slots.push({ day, start: pair.start, end: pair.end });
-    }
-  }
-
-  let labSlots = [];
-  if (d.hasLab) {
-    if (!d.labDays.length) {
-      showToast("Elige al menos un día para el laboratorio / complemento");
-      return;
-    }
-    if (d.labSameMode) {
-      if (!d.labStart || !d.labEnd || timeToMin(d.labStart) >= timeToMin(d.labEnd)) {
-        showToast("Revisa la hora de inicio y fin del laboratorio");
-        return;
-      }
-      d.labDays.forEach(day => labSlots.push({ day, start: d.labStart, end: d.labEnd }));
-    } else {
-      for (const day of d.labDays) {
-        const pair = d.labPerDay[day] || { start: d.labStart, end: d.labEnd };
-        if (!pair.start || !pair.end || timeToMin(pair.start) >= timeToMin(pair.end)) {
-          showToast(`Revisa la hora del laboratorio del ${day}`);
-          return;
-        }
-        labSlots.push({ day, start: pair.start, end: pair.end });
-      }
-    }
-    const selfClash = slots.some(s1 => labSlots.some(s2 => slotsOverlap(s1, s2)));
-    if (selfClash) {
-      showToast("La hora del laboratorio se empalma con la clase de teoría de esta misma materia");
-      return;
-    }
-  }
-
-  const label = d.groupName.trim() || d.teacher.trim() || "Grupo A";
-  if (!state.candidateGroups[cid]) state.candidateGroups[cid] = [];
-
-  if (d.editGroupId) {
-    const grp = state.candidateGroups[cid].find(g => g.id === d.editGroupId);
-    if (grp) {
-      grp.groupName = label;
-      grp.teacher = d.teacher.trim();
-      grp.room = d.room.trim();
-      grp.note = d.note.trim();
-      grp.sameScheduleMode = d.sameMode;
-      grp.slots = slots;
-      grp.hasLab = !!d.hasLab;
-      grp.labTeacher = d.hasLab ? d.labTeacher.trim() : "";
-      grp.labRoom = d.hasLab ? d.labRoom.trim() : "";
-      grp.labGroupName = d.hasLab ? d.labGroupName.trim() : "";
-      grp.labSameScheduleMode = d.labSameMode;
-      grp.labSlots = d.hasLab ? labSlots : [];
-    }
-    showToast("Opción de horario actualizada");
-  } else {
-    const newGrp = {
-      id: "g-" + Date.now() + "-" + Math.random().toString(36).slice(2, 6),
-      groupName: label,
-      teacher: d.teacher.trim(),
-      room: d.room.trim(),
-      note: d.note.trim(),
-      sameScheduleMode: d.sameMode,
-      slots,
-      hasLab: !!d.hasLab,
-      labTeacher: d.hasLab ? d.labTeacher.trim() : "",
-      labRoom: d.hasLab ? d.labRoom.trim() : "",
-      labGroupName: d.hasLab ? d.labGroupName.trim() : "",
-      labSameScheduleMode: d.labSameMode,
-      labSlots: d.hasLab ? labSlots : []
-    };
-    state.candidateGroups[cid].push(newGrp);
-    const activeOpt = state.scheduleOptions.find(o => o.id === state.activeOptionId);
-    if (activeOpt && !activeOpt.selections[cid]) {
-      activeOpt.selections[cid] = newGrp.id;
-    }
-    showToast("Opción de horario guardada");
-  }
-
-  d.open = false;
-  saveState();
-  render();
-}
-
-function removeCandidateGroup(courseId, groupId) {
-  state.candidateGroups[courseId] = (state.candidateGroups[courseId] || []).filter(g => g.id !== groupId);
-  state.scheduleOptions.forEach(opt => {
-    if (opt.selections[courseId] === groupId) delete opt.selections[courseId];
-  });
-  saveState();
-  render();
-}
-
-function addScheduleOption() {
-  const idx = state.scheduleOptions.length + 1;
-  const newOpt = { id: "opt-" + Date.now(), name: "Opción " + String.fromCharCode(64 + idx), selections: {} };
-  state.scheduleOptions.push(newOpt);
-  state.activeOptionId = newOpt.id;
-  saveState();
-  render();
-}
-
-function selectGroupForOption(courseId, groupId) {
-  const opt = state.scheduleOptions.find(o => o.id === state.activeOptionId);
-  if (!opt) return;
-  if (!groupId) delete opt.selections[courseId];
-  else opt.selections[courseId] = groupId;
-  saveState();
-  render();
-}
-
-function autoGenerateNonConflictingOptions() {
-  const cids = state.plannedIds.filter(cid => (state.candidateGroups[cid] || []).length > 0);
-  if (!cids.length) {
-    showToast("Agrega primero al menos un grupo de horario a tus materias planeadas");
-    return;
-  }
-  const results = [];
-  function backtrack(idx, currentSel, usedSlots) {
-    if (results.length >= 5) return;
-    if (idx === cids.length) {
-      results.push({ ...currentSel });
-      return;
-    }
-    const cid = cids[idx];
-    for (const grp of state.candidateGroups[cid]) {
-      const grpAllSlots = getAllGroupSlots(grp);
-      const clash = grpAllSlots.some(s1 => usedSlots.some(s2 => slotsOverlap(s1, s2)));
-      if (!clash) {
-        currentSel[cid] = grp.id;
-        backtrack(idx + 1, currentSel, usedSlots.concat(grpAllSlots));
-        delete currentSel[cid];
-      }
-    }
-  }
-  backtrack(0, {}, []);
-  if (!results.length) {
-    showToast("No se encontró ninguna combinación sin empalmes con los grupos cargados");
-    return;
-  }
-  state.scheduleOptions = results.map((sel, i) => ({
-    id: "opt-auto-" + Date.now() + "-" + i,
-    name: `Sin Empalme #${i + 1}`,
-    selections: sel
-  }));
-  state.activeOptionId = state.scheduleOptions[0].id;
-  saveState();
-  showToast(`Se armaron ${results.length} opciones sin empalmes`);
-  render();
-}
-
-function confirmFinalScheduleOption() {
-  const opt = state.scheduleOptions.find(o => o.id === state.activeOptionId);
-  if (!opt) return;
-  const { conflicts } = getOptionConflicts(opt);
-  if (conflicts.length) {
-    showToast("Resuelve primero los empalmes antes de confirmar");
-    return;
-  }
-  if (!state.plannedIds.length) {
-    showToast("No tienes materias planeadas");
-    return;
-  }
-  const chosenSchedule = [];
-  state.plannedIds.forEach(cid => {
-    const gid = opt.selections[cid];
-    const grp = (state.candidateGroups[cid] || []).find(g => g.id === gid);
-    chosenSchedule.push({
-      courseId: cid,
-      groupName: grp ? grp.groupName : "Sin horario asignado",
-      teacher: grp ? grp.teacher : "",
-      room: grp ? grp.room : "",
-      slots: grp ? grp.slots : [],
-      hasLab: grp ? !!grp.hasLab : false,
-      labTeacher: grp ? (grp.labTeacher || "") : "",
-      labRoom: grp ? (grp.labRoom || "") : "",
-      labGroupName: grp ? (grp.labGroupName || "") : "",
-      labSlots: grp ? (grp.labSlots || []) : []
-    });
-    if (!state.currentIds.includes(cid)) state.currentIds.push(cid);
-  });
-
-  state.currentSchedule = chosenSchedule;
-  state.plannedIds = [];
-  state.candidateGroups = {};
-  state.scheduleOptions = [{ id: "opt-1", name: "Opción A", selections: {} }];
-  state.activeOptionId = "opt-1";
-  saveState();
-  showToast("Horario confirmado en Semestre Actual");
-  switchTab("current");
-}
-
-function renderPlannerTab() {
-  const planCreds = getPlannedCredits();
-  const activeOpt = state.scheduleOptions.find(o => o.id === state.activeOptionId) || state.scheduleOptions[0];
-  if (activeOpt && activeOpt.id !== state.activeOptionId) state.activeOptionId = activeOpt.id;
-
-  if (!state.plannedIds.length) {
-    return `
-      <div class="card">
-        <div class="section-title"><span>Materias Planeadas (0)</span></div>
-        <p style="margin:0 0 12px;font-size:13.5px;color:var(--text-muted);">Aún no tienes materias planeadas para el siguiente semestre.</p>
-        <button class="btn btn-primary" onclick="switchTab('map')">Ir al Mapa y seleccionar materias</button>
-      </div>
-    `;
-  }
-
-  const coursesHtml = state.plannedIds.map(cid => {
-    const c = getCourse(cid);
-    const groups = state.candidateGroups[cid] || [];
-    const d = getDraft(cid);
-
-    let formHtml = "";
-    if (d.open) {
-      formHtml = `
-        <div style="margin-top:10px;padding:12px;background:var(--surface-2);border:1.5px solid var(--primary-border);border-radius:14px;">
-          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
-            <div>
-              <div style="font-size:14px;font-weight:800;color:var(--primary);">${d.editGroupId ? 'Editar opción de horario' : 'Nueva opción de horario'}</div>
-              <div style="font-size:11.5px;color:var(--text-muted);">${c.name} (${c.code})</div>
-            </div>
-            <button class="btn btn-outline btn-sm" onclick="closeGroupForm('${cid}')">✕</button>
-          </div>
-
-          <input class="input-field" id="dfTeacher_${cid}" value="${d.teacher.replace(/"/g, '&quot;')}" placeholder="Nombre del docente de teoría">
-
-          <div style="font-size:12px;font-weight:800;margin-bottom:6px;">Días de teoría</div>
-          <div class="days-pill-grid">
-            ${DAYS.map((day, idx) => `
-              <button type="button" class="day-pill-btn ${d.days.includes(day) ? 'active' : ''}" onclick="toggleDraftDay('${cid}', '${day}')">
-                ${DAYS_SHORT[idx]}
-              </button>
-            `).join("")}
-          </div>
-
-          <div class="mode-switch-wrap">
-            <button type="button" class="mode-switch-btn ${d.sameMode ? 'active' : ''}" onclick="setDraftSameMode('${cid}', true)">
-              Misma hora todos los días
-            </button>
-            <button type="button" class="mode-switch-btn ${!d.sameMode ? 'active' : ''}" onclick="setDraftSameMode('${cid}', false)">
-              Hora distinta por día
-            </button>
-          </div>
-
-          ${d.sameMode ? `
-            <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
-              <div>
-                <label style="font-size:11.5px;font-weight:700;display:block;margin-bottom:4px;">Hora inicio</label>
-                <input type="time" id="dfStart_${cid}" value="${d.start}" class="input-field">
-              </div>
-              <div>
-                <label style="font-size:11.5px;font-weight:700;display:block;margin-bottom:4px;">Hora fin</label>
-                <input type="time" id="dfEnd_${cid}" value="${d.end}" class="input-field">
-              </div>
-            </div>
-          ` : `
-            <div style="display:flex;flex-direction:column;gap:6px;margin-bottom:8px;">
-              ${d.days.map(day => {
-                const pair = d.perDay[day] || { start: d.start, end: d.end };
-                return `
-                  <div style="display:grid;grid-template-columns:82px 1fr 1fr;gap:6px;align-items:center;">
-                    <span style="font-size:12px;font-weight:800;color:var(--primary);">${day}</span>
-                    <input type="time" id="dfDayStart_${cid}_${day}" value="${pair.start}" class="input-field" style="margin-bottom:0;">
-                    <input type="time" id="dfDayEnd_${cid}_${day}" value="${pair.end}" class="input-field" style="margin-bottom:0;">
-                  </div>
-                `;
-              }).join("")}
-            </div>
-          `}
-
-          <label style="font-size:11.5px;font-weight:700;display:block;margin-bottom:4px;">Salón / Edificio (opcional)</label>
-          <input class="input-field" id="dfRoom_${cid}" value="${d.room.replace(/"/g, '&quot;')}" placeholder="Ej. 101-S-212">
-
-          <label style="font-size:11.5px;font-weight:700;display:block;margin-bottom:4px;">Grupo / NRC (opcional)</label>
-          <input class="input-field" id="dfGroup_${cid}" value="${d.groupName.replace(/"/g, '&quot;')}" placeholder="Ej. Grupo A / C-L1">
-
-          <div style="margin:8px 0 10px;">
-            <button type="button" class="btn ${d.hasLab ? 'btn-amber' : 'btn-outline'} btn-sm" style="width:100%;" onclick="toggleDraftLab('${cid}')">
-              ${d.hasLab ? '✓ Lleva laboratorio / complementaria (toca para quitar)' : '+ Va a llevar laboratorio / complementaria'}
-            </button>
-          </div>
-
-          ${d.hasLab ? `
-            <div style="padding:11px;background:var(--surface-solid);border:1.5px dashed var(--amber);border-radius:12px;margin-bottom:10px;">
-              <div style="font-size:12.5px;font-weight:800;color:var(--amber);margin-bottom:6px;">
-                Complemento / Laboratorio de ${c.name}
-              </div>
-
-              <label style="font-size:11.5px;font-weight:700;display:block;margin-bottom:4px;">Profesor(a) del laboratorio</label>
-              <input class="input-field" id="dfLabTeacher_${cid}" value="${(d.labTeacher || '').replace(/"/g, '&quot;')}" placeholder="Ej. González Amaro Bethuel Aurora">
-
-              <div style="font-size:12px;font-weight:800;margin-bottom:6px;">Días del laboratorio / complementaria</div>
-              <div class="days-pill-grid">
-                ${DAYS.map((day, idx) => `
-                  <button type="button" class="day-pill-btn ${d.labDays.includes(day) ? 'active' : ''}" onclick="toggleDraftLabDay('${cid}', '${day}')">
-                    ${DAYS_SHORT[idx]}
-                  </button>
-                `).join("")}
-              </div>
-
-              <div class="mode-switch-wrap">
-                <button type="button" class="mode-switch-btn ${d.labSameMode ? 'active' : ''}" onclick="setDraftLabSameMode('${cid}', true)">
-                  Misma hora todos los días
-                </button>
-                <button type="button" class="mode-switch-btn ${!d.labSameMode ? 'active' : ''}" onclick="setDraftLabSameMode('${cid}', false)">
-                  Hora distinta por día
-                </button>
-              </div>
-
-              ${d.labSameMode ? `
-                <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
-                  <div>
-                    <label style="font-size:11.5px;font-weight:700;display:block;margin-bottom:4px;">Hora inicio lab</label>
-                    <input type="time" id="dfLabStart_${cid}" value="${d.labStart}" class="input-field">
-                  </div>
-                  <div>
-                    <label style="font-size:11.5px;font-weight:700;display:block;margin-bottom:4px;">Hora fin lab</label>
-                    <input type="time" id="dfLabEnd_${cid}" value="${d.labEnd}" class="input-field">
-                  </div>
-                </div>
-              ` : `
-                <div style="display:flex;flex-direction:column;gap:6px;margin-bottom:8px;">
-                  ${d.labDays.map(day => {
-                    const pair = d.labPerDay[day] || { start: d.labStart, end: d.labEnd };
-                    return `
-                      <div style="display:grid;grid-template-columns:82px 1fr 1fr;gap:6px;align-items:center;">
-                        <span style="font-size:12px;font-weight:800;color:var(--amber);">${day}</span>
-                        <input type="time" id="dfLabDayStart_${cid}_${day}" value="${pair.start}" class="input-field" style="margin-bottom:0;">
-                        <input type="time" id="dfLabDayEnd_${cid}_${day}" value="${pair.end}" class="input-field" style="margin-bottom:0;">
-                      </div>
-                    `;
-                  }).join("")}
-                </div>
-              `}
-
-              <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
-                <div>
-                  <label style="font-size:11.5px;font-weight:700;display:block;margin-bottom:4px;">Salón lab (opcional)</label>
-                  <input class="input-field" id="dfLabRoom_${cid}" value="${(d.labRoom || '').replace(/"/g, '&quot;')}" placeholder="Ej. 101-S-106-I">
-                </div>
-                <div>
-                  <label style="font-size:11.5px;font-weight:700;display:block;margin-bottom:4px;">Subgrupo lab (opcional)</label>
-                  <input class="input-field" id="dfLabGroup_${cid}" value="${(d.labGroupName || '').replace(/"/g, '&quot;')}" placeholder="Ej. C-L1">
-                </div>
-              </div>
-            </div>
-          ` : ''}
-
-          <label style="font-size:11.5px;font-weight:700;display:block;margin-bottom:4px;">Nota / prioridad (opcional)</label>
-          <input class="input-field" id="dfNote_${cid}" value="${d.note.replace(/"/g, '&quot;')}" placeholder="Ej. Opción 1, buenas prácticas...">
-
-          <div style="display:flex;flex-direction:column;gap:6px;margin-top:4px;">
-            <button type="button" class="btn btn-primary" onclick="saveDraftGroup('${cid}')">
-              ${d.editGroupId ? 'Actualizar opción' : 'Guardar opción'}
-            </button>
-            <button type="button" class="btn btn-outline" onclick="closeGroupForm('${cid}')">Cancelar</button>
-          </div>
-        </div>
-      `;
-    }
-
-    return `
-      <div class="card">
-        <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;">
-          <div style="min-width:0;">
-            <strong style="font-size:14px;color:var(--primary);">${c.name}</strong>
-            <div style="font-size:11.5px;color:var(--text-muted);">${c.code} • ${c.credits} créditos • ${c.level}</div>
-          </div>
-          <button class="btn btn-outline btn-sm" onclick="togglePlanned('${cid}')">Quitar</button>
-        </div>
-
-        <div style="margin-top:8px;">
-          ${groups.length ? groups.map(g => `
-            <div style="display:flex;justify-content:space-between;align-items:center;background:var(--surface-2);padding:8px 10px;border-radius:10px;margin-bottom:6px;font-size:12px;gap:8px;">
-              <div style="min-width:0;">
-                <strong>${g.groupName}</strong> ${g.teacher && g.teacher !== g.groupName ? `• ${g.teacher}` : ""} ${g.room ? `(${g.room})` : ""}
-                <div style="color:var(--text-muted);font-size:11px;margin-top:2px;">
-                  Teoría: ${g.slots.map(s => `${s.day.slice(0,3)} ${format12h(s.start)}-${format12h(s.end)}`).join(" • ")}
-                </div>
-                ${g.hasLab && g.labSlots && g.labSlots.length ? `
-                  <div style="color:var(--amber);font-size:11px;font-weight:700;margin-top:3px;">
-                    Complemento/Lab${g.labGroupName ? ' ('+g.labGroupName+')' : ''}: ${g.labSlots.map(s => `${s.day.slice(0,3)} ${format12h(s.start)}-${format12h(s.end)}`).join(" • ")}
-                    ${g.labTeacher ? `• ${g.labTeacher}` : ''} ${g.labRoom ? `(${g.labRoom})` : ''}
-                  </div>
-                ` : ''}
-                ${g.note ? `<div style="color:var(--primary);font-size:10.5px;margin-top:2px;">${g.note}</div>` : ""}
-              </div>
-              <div class="row-flex" style="gap:4px;flex-shrink:0;">
-                <button class="btn btn-outline btn-sm" style="padding:4px 8px;" title="Editar" onclick="openEditGroupForm('${cid}','${g.id}')">Editar</button>
-                <button class="btn btn-red btn-sm" style="padding:4px 8px;" title="Eliminar" onclick="removeCandidateGroup('${cid}','${g.id}')">✕</button>
-              </div>
-            </div>
-          `).join("") : `<div style="font-size:12px;color:var(--text-muted);margin-bottom:6px;">Sin opciones de horario cargadas aún.</div>`}
-        </div>
-
-        ${!d.open ? `<button class="btn btn-outline btn-sm" style="margin-top:4px;" onclick="openNewGroupForm('${cid}')">+ Agregar opción de horario / grupo</button>` : ""}
-        ${formHtml}
-      </div>
-    `;
-  }).join("");
-
-  const { entries, conflicts } = getOptionConflicts(activeOpt);
-
-  return `
-    <div class="card">
-      <div class="section-title">
-        <span>Materias Planeadas (${state.plannedIds.length})</span>
-        <span style="font-size:13px;color:${planCreds > MAX_SEMESTER_CREDITS ? 'var(--red)' : 'var(--primary)'};">
-          ${planCreds} / ${MAX_SEMESTER_CREDITS} créd.
-        </span>
-      </div>
-      ${planCreds > MAX_SEMESTER_CREDITS ? `<div class="conflict-box">Excedes el máximo oficial de ${MAX_SEMESTER_CREDITS} créditos por semestre en Medicina.</div>` : ""}
-      <div style="font-size:12px;color:var(--text-muted);">Carga las opciones de cada materia eligiendo los días de sesión, horarios y si llevan laboratorio o clase complementaria.</div>
-    </div>
-
-    <div class="split-layout">
-      <div>${coursesHtml}</div>
-
-      <div class="card sticky-col">
-        <div class="section-title">
-          <span>Comparador de Horarios</span>
-          <div class="row-flex">
-            <button class="btn btn-outline btn-sm" onclick="autoGenerateNonConflictingOptions()">Auto-combinar</button>
-            <button class="btn btn-primary btn-sm" onclick="addScheduleOption()">+ Opción</button>
-          </div>
-        </div>
-
-        <div class="filters">
-          ${state.scheduleOptions.map(o => `
-            <button class="chip ${o.id === activeOpt.id ? 'active' : ''}" onclick="state.activeOptionId='${o.id}'; saveState(); render();">
-              ${o.name}
-            </button>
-          `).join("")}
-        </div>
-
-        ${conflicts.length
-          ? `<div class="conflict-box">Empalmes en ${activeOpt.name}:<br>• ${conflicts.join("<br>• ")}</div>`
-          : `<div class="ok-box">${activeOpt.name} sin empalmes de horario</div>`
-        }
-
-        <div style="margin-bottom:10px;">
-          ${state.plannedIds.map(cid => {
-            const c = getCourse(cid);
-            const groups = state.candidateGroups[cid] || [];
-            const selGid = activeOpt.selections[cid] || "";
-            return `
-              <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px;">
-                <span style="font-size:12px;font-weight:700;flex:1;min-width:0;">${c.name}</span>
-                <select style="flex:1.1;margin-bottom:0;" onchange="selectGroupForOption('${cid}', this.value)">
-                  <option value="">-- Elegir grupo --</option>
-                  ${groups.map(g => `<option value="${g.id}" ${g.id===selGid?'selected':''}>${g.groupName}${g.hasLab ? ' + Lab' : ''} (${g.slots.map(s=>s.day.slice(0,3)+' '+s.start).join(', ')})</option>`).join("")}
-                </select>
-              </div>
-            `;
-          }).join("")}
-        </div>
-
-        <div class="sched-table-wrap">
-          <table class="sched">
-            <thead>
-              <tr>${DAYS.map(d => `<th>${d.slice(0,3)}</th>`).join("")}</tr>
-            </thead>
-            <tbody>
-              <tr>
-                ${DAYS.map(d => {
-                  const dayItems = entries
-                    .filter(e => e.slot.day === d)
-                    .sort((a, b) => timeToMin(a.slot.start) - timeToMin(b.slot.start));
-                  return `<td>${dayItems.length ? dayItems.map(it => `
-                    <div class="slot-pill ${it.slot.isLab ? 'lab-slot' : ''}">
-                      <strong>${it.slot.start}-${it.slot.end}</strong><br>
-                      ${it.course.name} ${it.slot.isLab ? '<span style="font-size:9.5px;font-weight:800;color:var(--amber);">[Complemento]</span>' : ''}<br>
-                      <span style="color:var(--text-muted);">${it.slot.isLab ? (it.group.labGroupName || it.group.groupName) : it.group.groupName}</span>
-                    </div>
-                  `).join("") : `<span style="color:var(--text-muted);font-size:10.5px;">Libre</span>`}</td>`;
-                }).join("")}
-              </tr>
-            </tbody>
-          </table>
-        </div>
-
-        <div style="margin-top:12px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
-          <span style="font-size:11px;color:var(--text-muted);">Pasa esta opción a <strong>Actual</strong> y limpia las demás.</span>
-          <button class="btn btn-green" onclick="confirmFinalScheduleOption()">Confirmar horario definitivo</button>
-        </div>
+    <div id="mapWrapper" onclick="if(event.target.id==='mapWrapper' || event.target.id==='horizontalBoard'){ pinnedCourseId=null; focusedCourseId=null; render(); }">
+      <div class="horizontal-board" id="horizontalBoard" style="position:relative;">
+        <svg id="connectorSvg"></svg>
+        ${levelsHtml || `<div class="card">No hay materias que coincidan con el filtro.</div>`}
       </div>
     </div>
   `;
@@ -3282,7 +2648,12 @@ function openBackupModal() {
 
 function render() {
   const main = document.getElementById("appMain");
-  if (currentTab === "map") main.innerHTML = renderMapTab();
+  if (currentTab === "map") {
+    main.innerHTML = renderMapTab();
+    if (pinnedCourseId) {
+      requestAnimationFrame(() => highlightCourseConnections(pinnedCourseId));
+    }
+  }
   else if (currentTab === "planner") main.innerHTML = renderPlannerTab();
   else if (currentTab === "current") main.innerHTML = renderCurrentTab();
   else if (currentTab === "tasks") main.innerHTML = renderTasksTab();
