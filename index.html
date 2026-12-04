@@ -2161,7 +2161,7 @@ function slotsOverlap(s1, s2) {
 
 function getAllGroupSlots(grp) {
   if (!grp) return [];
-  const mainSlots = (grp.slots || []).map(s => ({ ...s, isLab: false }));
+  const mainSlots = Array.isArray(grp.slots) ? grp.slots.map(s => ({ ...s, isLab: false })) : [];
   const labSlots = (grp.hasLab && grp.lab && Array.isArray(grp.lab.slots))
     ? grp.lab.slots.map(s => ({ ...s, isLab: true }))
     : [];
@@ -2169,12 +2169,19 @@ function getAllGroupSlots(grp) {
 }
 
 function getOptionConflicts(option) {
+  if (!option || !option.selections) return { entries: [], conflicts: [] };
   const entries = [];
-  state.plannedIds.forEach(cid => {
+  (state.plannedIds || []).forEach(cid => {
+    const c = getCourse(cid);
+    if (!c) return;
     const gid = option.selections[cid];
     const grp = (state.candidateGroups[cid] || []).find(g => g.id === gid);
     if (grp) {
-      getAllGroupSlots(grp).forEach(sl => entries.push({ course: getCourse(cid), group: grp, slot: sl }));
+      getAllGroupSlots(grp).forEach(sl => {
+        if (sl && sl.day && sl.start && sl.end) {
+          entries.push({ course: c, group: grp, slot: sl });
+        }
+      });
     }
   });
   const conflicts = [];
@@ -2196,23 +2203,23 @@ function getDraft(cid) {
       open: false,
       editGroupId: null,
       teacher: "",
-      days: ["Lunes", "Miércoles"],
+      groupName: "",
+      room: "",
+      note: "",
+      days: ["Lunes", "Miércoles", "Viernes"],
       sameMode: true,
       start: "09:00",
       end: "11:00",
       perDay: {},
-      room: "",
-      groupName: "",
-      note: "",
       hasLab: false,
       labTeacher: "",
-      labDays: ["Viernes"],
+      labRoom: "",
+      labGroupName: "",
+      labDays: ["Martes"],
       labSameMode: true,
       labStart: "11:00",
       labEnd: "13:00",
-      labPerDay: {},
-      labRoom: "",
-      labGroupName: ""
+      labPerDay: {}
     };
   }
   return groupFormDrafts[cid];
@@ -2223,23 +2230,23 @@ function openNewGroupForm(cid) {
     open: true,
     editGroupId: null,
     teacher: "",
-    days: ["Lunes", "Miércoles"],
+    groupName: "",
+    room: "",
+    note: "",
+    days: ["Lunes", "Miércoles", "Viernes"],
     sameMode: true,
     start: "09:00",
     end: "11:00",
     perDay: {},
-    room: "",
-    groupName: "",
-    note: "",
     hasLab: false,
     labTeacher: "",
-    labDays: ["Viernes"],
+    labRoom: "",
+    labGroupName: "",
+    labDays: ["Martes"],
     labSameMode: true,
     labStart: "11:00",
     labEnd: "13:00",
-    labPerDay: {},
-    labRoom: "",
-    labGroupName: ""
+    labPerDay: {}
   };
   render();
 }
@@ -2247,51 +2254,53 @@ function openNewGroupForm(cid) {
 function openEditGroupForm(cid, gid) {
   const grp = (state.candidateGroups[cid] || []).find(g => g.id === gid);
   if (!grp) return;
-  const days = grp.slots.map(s => s.day);
-  const first = grp.slots[0] || { start: "09:00", end: "11:00" };
-  const isSame = grp.sameScheduleMode !== undefined
-    ? grp.sameScheduleMode
-    : grp.slots.every(s => s.start === first.start && s.end === first.end);
+  const gSlots = Array.isArray(grp.slots) ? grp.slots : [];
+  const days = gSlots.length ? gSlots.map(s => s.day) : ["Lunes"];
   const perDay = {};
-  grp.slots.forEach(s => { perDay[s.day] = { start: s.start, end: s.end }; });
+  gSlots.forEach(s => { perDay[s.day] = { start: s.start, end: s.end }; });
+  const firstSlot = gSlots[0] || { start: "09:00", end: "11:00" };
+  const sameMode = grp.sameScheduleMode !== undefined
+    ? grp.sameScheduleMode
+    : gSlots.every(s => s.start === firstSlot.start && s.end === firstSlot.end);
 
   const lab = grp.lab || {};
-  const labSlots = lab.slots || [];
-  const labDays = labSlots.map(s => s.day);
-  const labFirst = labSlots[0] || { start: "11:00", end: "13:00" };
-  const labSame = lab.sameScheduleMode !== undefined
-    ? lab.sameScheduleMode
-    : labSlots.every(s => s.start === labFirst.start && s.end === labFirst.end);
+  const lSlots = Array.isArray(lab.slots) ? lab.slots : [];
+  const labDays = lSlots.length ? lSlots.map(s => s.day) : ["Martes"];
   const labPerDay = {};
-  labSlots.forEach(s => { labPerDay[s.day] = { start: s.start, end: s.end }; });
+  lSlots.forEach(s => { labPerDay[s.day] = { start: s.start, end: s.end }; });
+  const firstLab = lSlots[0] || { start: "11:00", end: "13:00" };
+  const labSameMode = lab.sameScheduleMode !== undefined
+    ? lab.sameScheduleMode
+    : lSlots.every(s => s.start === firstLab.start && s.end === firstLab.end);
 
   groupFormDrafts[cid] = {
     open: true,
-    editGroupId: gid,
+    editGroupId: grp.id,
     teacher: grp.teacher || "",
-    days: days.length ? days : ["Lunes"],
-    sameMode: isSame,
-    start: first.start,
-    end: first.end,
-    perDay,
-    room: grp.room || "",
     groupName: grp.groupName || "",
+    room: grp.room || "",
     note: grp.note || "",
+    days,
+    sameMode,
+    start: firstSlot.start,
+    end: firstSlot.end,
+    perDay,
     hasLab: !!grp.hasLab,
     labTeacher: lab.teacher || "",
-    labDays: labDays.length ? labDays : ["Viernes"],
-    labSameMode: labSame,
-    labStart: labFirst.start,
-    labEnd: labFirst.end,
-    labPerDay,
     labRoom: lab.room || "",
-    labGroupName: lab.groupName || ""
+    labGroupName: lab.groupName || "",
+    labDays,
+    labSameMode,
+    labStart: firstLab.start,
+    labEnd: firstLab.end,
+    labPerDay
   };
   render();
 }
 
 function closeGroupForm(cid) {
-  if (groupFormDrafts[cid]) groupFormDrafts[cid].open = false;
+  const d = getDraft(cid);
+  d.open = false;
   render();
 }
 
@@ -2313,9 +2322,9 @@ function syncDraftInputs(cid) {
     if (eEl) d.end = eEl.value;
   } else {
     d.days.forEach(day => {
-      const sEl = document.getElementById(`dfDayStart_${cid}_${day}`);
-      const eEl = document.getElementById(`dfDayEnd_${cid}_${day}`);
-      if (sEl && eEl) d.perDay[day] = { start: sEl.value, end: eEl.value };
+      const ds = document.getElementById(`dfDayStart_${cid}_${day}`);
+      const de = document.getElementById(`dfDayEnd_${cid}_${day}`);
+      if (ds && de) d.perDay[day] = { start: ds.value, end: de.value };
     });
   }
 
@@ -2334,9 +2343,9 @@ function syncDraftInputs(cid) {
       if (leEl) d.labEnd = leEl.value;
     } else {
       d.labDays.forEach(day => {
-        const lsEl = document.getElementById(`dfLabDayStart_${cid}_${day}`);
-        const leEl = document.getElementById(`dfLabDayEnd_${cid}_${day}`);
-        if (lsEl && leEl) d.labPerDay[day] = { start: lsEl.value, end: leEl.value };
+        const lds = document.getElementById(`dfLabDayStart_${cid}_${day}`);
+        const lde = document.getElementById(`dfLabDayEnd_${cid}_${day}`);
+        if (lds && lde) d.labPerDay[day] = { start: lds.value, end: lde.value };
       });
     }
   }
@@ -2613,23 +2622,32 @@ function confirmFinalScheduleOption() {
 }
 
 function renderPlannerTab() {
+  if (!Array.isArray(state.plannedIds)) state.plannedIds = [];
+  if (!state.candidateGroups || typeof state.candidateGroups !== "object") state.candidateGroups = {};
+  if (!Array.isArray(state.scheduleOptions) || !state.scheduleOptions.length) {
+    state.scheduleOptions = [{ id: "opt-1", name: "Opción A", selections: {} }];
+  }
+
   const planCreds = getPlannedCredits();
   const activeOpt = state.scheduleOptions.find(o => o.id === state.activeOptionId) || state.scheduleOptions[0];
+  if (!activeOpt.selections || typeof activeOpt.selections !== "object") activeOpt.selections = {};
   if (activeOpt && activeOpt.id !== state.activeOptionId) state.activeOptionId = activeOpt.id;
 
-  if (!state.plannedIds.length) {
+  const validPlannedIds = state.plannedIds.filter(cid => !!getCourse(cid));
+
+  if (!validPlannedIds.length) {
     return `
       <div class="card">
         <div class="section-title"><span>Materias Planeadas (0)</span></div>
-        <p style="margin:0 0 12px;font-size:13.5px;color:var(--text-muted);">Aún no tienes materias planeadas para el siguiente semestre.</p>
+        <p style="margin:0 0 12px;font-size:13.5px;color:var(--text-muted);">Aún no tienes materias planeadas para el siguiente semestre. Toca el botón de calendario en cualquier materia disponible del <strong>Mapa</strong> para agregarla aquí.</p>
         <button class="btn btn-primary" onclick="switchTab('map')">Ir al Mapa y seleccionar materias</button>
       </div>
     `;
   }
 
-  const coursesHtml = state.plannedIds.map(cid => {
+  const coursesHtml = validPlannedIds.map(cid => {
     const c = getCourse(cid);
-    const groups = state.candidateGroups[cid] || [];
+    const groups = Array.isArray(state.candidateGroups[cid]) ? state.candidateGroups[cid] : [];
     const d = getDraft(cid);
 
     let formHtml = "";
@@ -2796,16 +2814,19 @@ function renderPlannerTab() {
         </div>
 
         <div style="margin-top:8px;">
-          ${groups.length ? groups.map(g => `
+          ${groups.length ? groups.map(g => {
+            const gSlots = Array.isArray(g.slots) ? g.slots : [];
+            const labSlots = (g.hasLab && g.lab && Array.isArray(g.lab.slots)) ? g.lab.slots : [];
+            return `
             <div style="display:flex;justify-content:space-between;align-items:flex-start;background:var(--surface-2);padding:9px 10px;border-radius:11px;margin-bottom:6px;font-size:12px;gap:8px;">
               <div style="min-width:0;flex:1;">
-                <strong>${g.groupName}</strong> ${g.teacher && g.teacher !== g.groupName ? `• ${g.teacher}` : ""} ${g.room ? `(${g.room})` : ""}
+                <strong>${g.groupName || "Grupo"}</strong> ${g.teacher && g.teacher !== g.groupName ? `• ${g.teacher}` : ""} ${g.room ? `(${g.room})` : ""}
                 <div style="color:var(--text-muted);font-size:11px;margin-top:2px;">
-                  Teoría: ${g.slots.map(s => `${s.day.slice(0,3)} ${format12h(s.start)}-${format12h(s.end)}`).join(" • ")}
+                  Teoría: ${gSlots.map(s => `${(s.day||"").slice(0,3)} ${format12h(s.start)}-${format12h(s.end)}`).join(" • ")}
                 </div>
                 ${g.hasLab && g.lab ? `
                   <div style="color:var(--amber);font-size:11px;font-weight:700;margin-top:3px;">
-                    + Complemento / Lab${g.lab.groupName ? ' ('+g.lab.groupName+')' : ''}: ${g.lab.slots.map(s => `${s.day.slice(0,3)} ${format12h(s.start)}-${format12h(s.end)}`).join(" • ")}
+                    + Complemento / Lab${g.lab.groupName ? ' ('+g.lab.groupName+')' : ''}: ${labSlots.map(s => `${(s.day||"").slice(0,3)} ${format12h(s.start)}-${format12h(s.end)}`).join(" • ")}
                     ${g.lab.teacher ? ` • Prof. ${g.lab.teacher}` : ""}${g.lab.room ? ` • Salón ${g.lab.room}` : ""}
                   </div>
                 ` : ""}
@@ -2816,7 +2837,8 @@ function renderPlannerTab() {
                 <button class="btn btn-red btn-sm" style="padding:4px 8px;" title="Eliminar" onclick="removeCandidateGroup('${cid}','${g.id}')">✕</button>
               </div>
             </div>
-          `).join("") : `<div style="font-size:12px;color:var(--text-muted);margin-bottom:6px;">Sin opciones de horario cargadas aún.</div>`}
+          `;
+          }).join("") : `<div style="font-size:12px;color:var(--text-muted);margin-bottom:6px;">Sin opciones de horario cargadas aún.</div>`}
         </div>
 
         ${!d.open ? `<button class="btn btn-outline btn-sm" style="margin-top:4px;" onclick="openNewGroupForm('${cid}')">+ Agregar opción de horario / grupo</button>` : ""}
@@ -2830,7 +2852,7 @@ function renderPlannerTab() {
   return `
     <div class="card">
       <div class="section-title">
-        <span>Materias Planeadas (${state.plannedIds.length})</span>
+        <span>Materias Planeadas (${validPlannedIds.length})</span>
         <span style="font-size:13px;color:${planCreds > MAX_SEMESTER_CREDITS ? 'var(--red)' : 'var(--primary)'};">
           ${planCreds} / ${MAX_SEMESTER_CREDITS} créd.
         </span>
@@ -2865,16 +2887,19 @@ function renderPlannerTab() {
         }
 
         <div style="margin-bottom:10px;">
-          ${state.plannedIds.map(cid => {
+          ${validPlannedIds.map(cid => {
             const c = getCourse(cid);
-            const groups = state.candidateGroups[cid] || [];
+            const groups = Array.isArray(state.candidateGroups[cid]) ? state.candidateGroups[cid] : [];
             const selGid = activeOpt.selections[cid] || "";
             return `
               <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px;">
                 <span style="font-size:12px;font-weight:700;flex:1;min-width:0;">${c.name}</span>
                 <select style="flex:1.15;margin-bottom:0;" onchange="selectGroupForOption('${cid}', this.value)">
                   <option value="">-- Elegir grupo --</option>
-                  ${groups.map(g => `<option value="${g.id}" ${g.id===selGid?'selected':''}>${g.groupName}${g.hasLab ? ' + Lab' : ''} (${g.slots.map(s=>s.day.slice(0,3)+' '+s.start).join(', ')})</option>`).join("")}
+                  ${groups.map(g => {
+                    const gSlots = Array.isArray(g.slots) ? g.slots : [];
+                    return `<option value="${g.id}" ${g.id===selGid?'selected':''}>${g.groupName || 'Grupo'}${g.hasLab ? ' + Lab' : ''} (${gSlots.map(s=>(s.day||'').slice(0,3)+' '+s.start).join(', ')})</option>`;
+                  }).join("")}
                 </select>
               </div>
             `;
@@ -3925,19 +3950,30 @@ function openBackupModal() {
 
 function render() {
   const main = document.getElementById("appMain");
-  if (currentTab === "map") {
-    main.innerHTML = renderMapTab();
-    if (selectedMapCourseId) {
-      requestAnimationFrame(() => highlightRelationsInDOM(selectedMapCourseId));
+  try {
+    if (currentTab === "map") {
+      main.innerHTML = renderMapTab();
+      if (selectedMapCourseId) {
+        requestAnimationFrame(() => highlightRelationsInDOM(selectedMapCourseId));
+      }
+    } else if (currentTab === "planner") {
+      main.innerHTML = renderPlannerTab();
+    } else if (currentTab === "current") {
+      main.innerHTML = renderCurrentTab();
+    } else if (currentTab === "tasks") {
+      main.innerHTML = renderTasksTab();
+    } else if (currentTab === "progress") {
+      main.innerHTML = renderProgressTab();
     }
-  } else if (currentTab === "planner") {
-    main.innerHTML = renderPlannerTab();
-  } else if (currentTab === "current") {
-    main.innerHTML = renderCurrentTab();
-  } else if (currentTab === "tasks") {
-    main.innerHTML = renderTasksTab();
-  } else if (currentTab === "progress") {
-    main.innerHTML = renderProgressTab();
+  } catch (err) {
+    console.error("Error al renderizar vista:", err);
+    main.innerHTML = `
+      <div class="card">
+        <div class="section-title"><span>Se recuperó la vista</span></div>
+        <p style="font-size:13px;color:var(--text-muted);margin:0 0 10px;">Ocurrió un detalle al cargar esta pestaña (${err.message}).</p>
+        <button class="btn btn-primary btn-sm" onclick="switchTab('map')">Volver al Mapa</button>
+      </div>
+    `;
   }
 }
 
